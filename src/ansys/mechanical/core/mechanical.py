@@ -48,7 +48,7 @@ import ansys.tools.common.path as atp
 import grpc
 
 import ansys.mechanical.core as pymechanical
-from ansys.mechanical.core import LOG, _installation
+from ansys.mechanical.core import LOG, _installation, _transport
 from ansys.mechanical.core.errors import (
     MechanicalExitedError,
     MechanicalRuntimeError,
@@ -59,8 +59,6 @@ from ansys.mechanical.core.launcher import MechanicalLauncher
 from ansys.mechanical.core.misc import (
     check_valid_port,
     check_valid_start_instance,
-    is_linux,
-    resolve_certs_dir,
     threaded,
 )
 
@@ -220,8 +218,7 @@ def close_all_local_instances(
     >>> pymechanical.close_all_local_instances(transport_mode="mtls", certs_dir="my_certs")
 
     """
-    # Resolve certs_dir using environment variable if needed for mTLS
-    certs_dir = resolve_certs_dir(transport_mode, certs_dir)
+    transport = _transport.resolve(transport_mode, certs_dir)
 
     if port_range is None:
         port_range = pymechanical.LOCAL_PORTS
@@ -232,7 +229,9 @@ def close_all_local_instances(
 
     def close_mechanical(port, name="Closing Mechanical instance"):
         try:
-            mechanical = Mechanical(port=port, transport_mode=transport_mode, certs_dir=certs_dir)
+            mechanical = Mechanical(
+                port=port, transport_mode=transport.mode, certs_dir=transport.certs_dir
+            )
             LOG.debug(f"{name}: {mechanical.name}.")
             mechanical.exit(force=True)
         except OSError:  # pragma: no cover
@@ -429,9 +428,10 @@ class Mechanical:
         self._remote_instance = remote_instance
         self._channel = channel
         self._keep_connection_alive = keep_connection_alive
-        self._transport_mode = transport_mode
-        # Resolve certs_dir using environment variable if needed for mTLS
-        self._certs_dir = resolve_certs_dir(transport_mode, certs_dir)
+        # Resolve mode, certs dir, and host together so they can't disagree.
+        self._transport = _transport.resolve(transport_mode, certs_dir, ip)
+        self._transport_mode = self._transport.mode
+        self._certs_dir = self._transport.certs_dir
         self._grpc_options = grpc_options or []
 
         # Generate unique instance ID for this client
@@ -439,23 +439,14 @@ class Mechanical:
 
         self._locked = False  # being used within MechanicalPool
 
-        # ip could be a machine name. Convert it to an IP address.
-        ip_temp = ip
         if channel is not None:
             if ip is not None or port is not None:
                 raise ValueError(
                     "If `channel` is specified, neither `port` nor `ip` can be specified."
                 )
-        elif ip is None:
-            # For mTLS, use "localhost" to match certificate CN; otherwise use IP
-            if transport_mode and transport_mode.lower() == "mtls":
-                ip_temp = "localhost"
-            else:
-                ip_temp = "127.0.0.1"
+            ip_temp = None
         else:
-            # For mTLS, preserve hostname for certificate validation
-            if transport_mode and transport_mode.lower() == "mtls":
-                ip_temp = ip
+            ip_temp = self._transport.host
 
         self._ip = ip_temp
         self._port = port
@@ -501,14 +492,6 @@ class Mechanical:
 
         self._stub = None
         self._timeout = timeout
-
-        if transport_mode is None:
-            if is_linux():
-                self._transport_mode = "mtls"
-            else:
-                self._transport_mode = "wnua"
-
-        self._certs_dir = certs_dir
 
         if self._channel is None:
             self._channel = self._create_channel()
@@ -702,12 +685,12 @@ class Mechanical:
 
         if not self._state._matured:  # pragma: no cover
             return False
-        if self._transport_mode.lower() == "insecure":
+        if self._transport_mode == "insecure":
             self.log_debug(
                 "Connected to Mechanical gRPC server using INSECURE channel. "
                 "Consider using a secure connection."
             )
-        elif self._transport_mode.lower() == "wnua":
+        elif self._transport_mode == "wnua":
             self.log_debug("Connected to Mechanical gRPC server using WNUA channel.")
         else:
             self.log_debug("Connected to Mechanical gRPC server using MTLS channel.")
@@ -801,28 +784,21 @@ class Mechanical:
 
     def _create_channel(self):
         """Create an secure and insecure gRPC channel."""
-        ip_to_use = self._ip
-
-        if ip_to_use == "0.0.0.0":  # nosec B104 - checking and replacing, not binding
-            print(f"Passed ip:{ip_to_use}. Using 127.0.0.1 to connect.")
-            ip_to_use = "127.0.0.1"
+        # Raises RuntimeError for a non-local host in WNUA mode.
+        ip_to_use = self._transport.connect_host
+        if self._ip == "0.0.0.0":  # nosec B104 - checking and replacing, not binding
+            print(f"Passed ip:{self._ip}. Using {ip_to_use} to connect.")
 
         channel_str = f"{ip_to_use}:{self._port}"
 
-        if self._transport_mode.lower() == "wnua":
-            if self._ip == "localhost":
-                ip_to_use = "127.0.0.1"
-            elif self._ip != "127.0.0.1":
-                raise RuntimeError("WNUA is only valid on local communications")
-            if self._ip == "localhost":
-                LOG.info("WNUA: Using IPv4 (127.0.0.1) for FPN library compatibility")
+        if self._transport_mode == "wnua":
             LOG.info(f"Starting connection using WNUA on {channel_str}.")
-        if self._transport_mode.lower() == "insecure":
+        if self._transport_mode == "insecure":
             LOG.info(
                 f"Starting gRPC client without TLS on {channel_str}. "
                 f"This is INSECURE. Consider using a secure connection."
             )
-        if self._transport_mode.lower() == "mtls":
+        if self._transport_mode == "mtls":
             LOG.info(f"Starting secure gRPC client using mTLS on {channel_str}.")
         # Build channel options with required max message length
         _channel_options = [
@@ -947,10 +923,10 @@ class Mechanical:
         batch = self._start_param.get("batch", True)
         additional_switches = self._start_param.get("additional_switches", None)
         additional_envs = self._start_param.get("additional_envs", None)
-        # Preserve transport-related settings from original launch
-        host = self._start_param.get("host", "127.0.0.1")
-        transport_mode = self._start_param.get("transport_mode", None)
-        certs_dir = self._start_param.get("certs_dir", "certs")
+        # Relaunch with the transport this client resolved, so both sides still agree.
+        host = self._transport.host
+        transport_mode = self._transport.mode
+        certs_dir = self._transport.certs_dir
 
         port = launch_grpc(
             exec_file=exec_file,
@@ -2059,9 +2035,9 @@ def launch_grpc(
     additional_switches=None,
     additional_envs=None,
     verbose=False,
-    host="127.0.0.1",
+    host=None,
     transport_mode=None,
-    certs_dir="certs",
+    certs_dir=None,
 ) -> int:
     """Start Mechanical locally in gRPC mode.
 
@@ -2087,7 +2063,8 @@ def launch_grpc(
         default is ``False``. Printing all output is not recommended unless
         you are debugging the startup of Mechanical.
     host: string, optional
-        Default is ``127.0.0.1``.
+        Host the gRPC server binds to. The default is ``None``, in which case
+        ``localhost`` is used for ``mtls`` and ``127.0.0.1`` otherwise.
     transport_mode : string, optional
         Use the transport mode to connect. The default is ``wnua`` on Windows and ``mtls`` on Linux.
         - ``insecure`` use the insecure mode.
@@ -2125,8 +2102,12 @@ def launch_grpc(
 
     """
     # verify version
-    if not _installation.from_path(exec_file).capabilities.grpc_launch:
+    installation = _installation.from_path(exec_file)
+    if not installation.capabilities.grpc_launch:
         raise VersionError("The Mechanical gRPC interface requires Mechanical 2023 R2 or later.")
+
+    # Raises VersionError before a port is taken if a secure mode isn't supported.
+    transport = _transport.resolve(transport_mode, certs_dir, host, installation)
 
     # get the next available port
     local_ports = pymechanical.LOCAL_PORTS
@@ -2140,21 +2121,6 @@ def launch_grpc(
         port += 1
     local_ports.append(port)
 
-    if transport_mode is None:
-        from ansys.mechanical.core.misc import is_linux
-
-        if is_linux():
-            transport_mode = "mtls"
-        else:
-            transport_mode = "wnua"
-
-    # Resolve certs_dir using environment variable if needed for mTLS
-    certs_dir = resolve_certs_dir(transport_mode, certs_dir)
-
-    # For mTLS, use "localhost" to match certificate CN if host is still default
-    if transport_mode and transport_mode.lower() == "mtls" and host == "127.0.0.1":
-        host = "localhost"
-
     mechanical_launcher = MechanicalLauncher(
         batch,
         port,
@@ -2162,9 +2128,9 @@ def launch_grpc(
         additional_switches,
         additional_envs,
         verbose,
-        host,
-        transport_mode,
-        certs_dir,
+        transport.host,
+        transport.mode,
+        transport.certs_dir,
     )
     mechanical_launcher.launch()
 
@@ -2446,11 +2412,11 @@ def launch_mechanical(
         )
 
     if ip is None:
-        # For mTLS, default to localhost to match certificate CN; otherwise use IP
-        if transport_mode and transport_mode.lower() == "mtls":
-            ip = os.environ.get("PYMECHANICAL_IP", "localhost")
-        else:
-            ip = os.environ.get("PYMECHANICAL_IP", LOCALHOST)
+        ip = os.environ.get("PYMECHANICAL_IP")
+
+    # Resolve after the mode default, so the client host matches the server host.
+    transport = _transport.resolve(transport_mode, certs_dir, ip)
+    transport_mode, certs_dir, ip = transport.mode, transport.certs_dir, transport.host
 
     if port is None:
         port = int(os.environ.get("PYMECHANICAL_PORT", MECHANICAL_DEFAULT_PORT))
@@ -2506,15 +2472,6 @@ def launch_mechanical(
                 mechanical.clear()
                 return mechanical
 
-    if transport_mode is None:
-        if is_linux():
-            transport_mode = "mtls"
-        else:
-            transport_mode = "wnua"
-
-    # Resolve certs_dir using environment variable if needed for mTLS
-    certs_dir = resolve_certs_dir(transport_mode, certs_dir)
-
     if not start_instance:
         mechanical = Mechanical(
             ip=ip,
@@ -2534,7 +2491,7 @@ def launch_mechanical(
             mechanical.clear()
 
         # setting ip for the grpc server
-        if ip != LOCALHOST:  # Default local ip is 127.0.0.1
+        if ip not in _transport.LOOPBACK_HOSTS:
             create_ip_file(ip, Path.cwd())
 
         return mechanical
@@ -2718,9 +2675,6 @@ def connect_to_mechanical(
     >>> from ansys.mechanical.core import connect_to_mechanical
     >>> pymech = connect_to_mechanical(ip="192.168.1.30", port=50001)
     """
-    # Resolve certs_dir using environment variable if needed for mTLS
-    certs_dir = resolve_certs_dir(transport_mode, certs_dir)
-
     return launch_mechanical(
         start_instance=False,
         loglevel=loglevel,

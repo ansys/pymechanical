@@ -282,24 +282,16 @@ def resolve_certs_dir(transport_mode, certs_dir=None):
     -------
     str
         Resolved certificate directory path.
-    """
-    if transport_mode and transport_mode.lower() == "mtls" and certs_dir is None:
-        if is_windows():
-            # On Windows, only read user-level environment variable
-            try:
-                import winreg
 
-                with winreg.OpenKey(
-                    winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_READ
-                ) as key:
-                    try:
-                        value, _ = winreg.QueryValueEx(key, "ANSYS_GRPC_CERTIFICATES")
-                        return value
-                    except FileNotFoundError:
-                        return "certs"
-            except ImportError:  # pragma: no cover
-                return "certs"
-        else:
-            # On Linux, read at any level
-            return os.environ.get("ANSYS_GRPC_CERTIFICATES", "certs")
-    return certs_dir if certs_dir is not None else "certs"
+    Notes
+    -----
+    Kept for compatibility. A ``None`` transport mode is not defaulted here, so the
+    environment variable is not read; ``ansys.mechanical.core._transport.resolve``
+    resolves the mode first.
+    """
+    if not transport_mode:
+        return certs_dir if certs_dir is not None else "certs"
+
+    from ansys.mechanical.core import _transport
+
+    return _transport.resolve(transport_mode, certs_dir).certs_dir
