@@ -21,6 +21,12 @@ licenses, including the ability to:
 .. note::
    License management features are available starting from **Ansys Mechanical 2025 R2 (version 252)** and later.
 
+.. note::
+   Ansys Mechanical 2027 R1 (version 271) changed how Mechanical manages licenses internally.
+   The ``LicenseManager`` class detects your Mechanical version and handles this change for you,
+   so the same methods work on every supported version. Only the ``get_current_licenses()``
+   method requires 2027 R1 or later.
+
 What's new
 ----------
 
@@ -305,6 +311,34 @@ Enable multiple licenses with priority order:
 
     print(app.readonly)  # Output: False
 
+The ``enable_session_license()`` method accepts ``None``, a string, or a list of strings.
+Any other type raises a ``TypeError`` before Mechanical is called.
+
+Viewing active session licenses
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. note::
+   The ``get_current_licenses()`` method is available in Ansys Mechanical 2027 R1 and later.
+
+Get the licenses that are checked out for the current session:
+
+.. code-block:: python
+
+    from ansys.mechanical.core import App
+
+    app = App(version={mechanical_version})
+
+    # Get the checked-out licenses
+    print(app.license_manager.get_current_licenses())
+    # Output: ['Ansys Mechanical Enterprise']
+
+    # After releasing the session license, the list is empty
+    app.license_manager.disable_session_license()
+    print(app.license_manager.get_current_licenses())  # Output: []
+
+On versions earlier than 2027 R1, the ``get_current_licenses()`` method raises a
+``VersionError``. For more information, see :ref:`ref_licensing_version_compatibility`.
+
 Advanced workflows
 ------------------
 
@@ -452,6 +486,8 @@ Always verify the read-only status before performing write operations:
     else:
         print("App has an active license. Write operations allowed.")
 
+.. _ref_licensing_version_compatibility:
+
 Version compatibility
 ~~~~~~~~~~~~~~~~~~~~~
 
@@ -465,9 +501,25 @@ License management features require Mechanical 2025 R2 or later:
 
     try:
         license_mgr = app.license_manager
-    except Exception as e:
+    except RuntimeError as e:
         print(e)
         # Output: "LicenseManager is only available for version 252 and later."
+
+The ``get_current_licenses()`` method requires Mechanical 2027 R1 or later. On earlier versions,
+it raises a ``VersionError``:
+
+.. code-block:: python
+
+    from ansys.mechanical.core import App
+    from ansys.mechanical.core.errors import VersionError
+
+    app = App(version=261)
+
+    try:
+        licenses = app.license_manager.get_current_licenses()
+    except VersionError as e:
+        print(e)
+        # Output: "Getting the current licenses requires Mechanical 2027 R1 or later."
 
 Best practices
 --------------
