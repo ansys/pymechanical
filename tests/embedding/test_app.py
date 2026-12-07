@@ -77,7 +77,7 @@ def test_app_save_open(embedded_app, tmp_path: Path):
     project_file_directory = str(project_file.with_suffix("")) + "_Mech_Files" + os.sep
     assert project_file_directory == embedded_app.project_directory
 
-    with pytest.raises(Exception):
+    with pytest.raises(FileExistsError):
         embedded_app.save_as(project_file_str)
     embedded_app.save_as(project_file_str, overwrite=True)
     embedded_app.new()
@@ -362,7 +362,7 @@ def test_app_execute_script(embedded_app):
     embedded_app.update_globals(globals())
     result = embedded_app.execute_script("2+3")
     assert result == 5
-    with pytest.raises(Exception):
+    with pytest.raises(RuntimeError):
         embedded_app.execute_script("import test")
 
 
@@ -456,7 +456,7 @@ def test_launch_gui_readonly(embedded_app, tmp_path: Path, capfd):
 @pytest.mark.embedding
 def test_launch_gui_exception(embedded_app):
     """Test an exception is raised when the embedded_app has not been saved yet."""
-    with pytest.raises(Exception):
+    with pytest.raises(RuntimeError, match="must have already been saved"):
         embedded_app.launch_gui(delete_tmp_on_close=False)
     embedded_app.close()
 
@@ -553,7 +553,7 @@ def test_app_execute_script_from_file(embedded_app, rootdir, printer):
 
     printer("Running run_python_error.py")
     error_script_path = Path(rootdir) / "tests" / "scripts" / "run_python_error.py"
-    with pytest.raises(Exception) as exc_info:
+    with pytest.raises(RuntimeError) as exc_info:
         embedded_app.execute_script_from_file(str(error_script_path))
     assert "name 'get_myname' is not defined" in str(exc_info.value)
 
