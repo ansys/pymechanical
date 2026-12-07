@@ -60,7 +60,7 @@ def test_deprecation_warning(embedded_app):
 
 
 @pytest.mark.embedding
-def test_app_save_open(embedded_app, tmp_path: pytest.TempPathFactory):
+def test_app_save_open(embedded_app, tmp_path: Path):
     """Test save and open of the Application class."""
     import clr  # noqa: F401
     import System
@@ -369,7 +369,7 @@ def test_shims_import_material(embedded_app, assets):
 
 
 @pytest.mark.embedding
-def test_rm_lockfile(embedded_app, tmp_path: pytest.TempPathFactory):
+def test_rm_lockfile(embedded_app, tmp_path: Path):
     """Test lock file is removed on close of embedded application."""
     embedded_app.save(str(tmp_path / "test.mechdat"))
     lockfile_path = Path(embedded_app.project_directory) / ".mech_lock"
@@ -390,7 +390,7 @@ def test_app_execute_script(embedded_app):
 
 
 @pytest.mark.embedding
-def test_launch_ui(embedded_app, tmp_path: pytest.TempPathFactory):
+def test_launch_ui(embedded_app, tmp_path: Path):
     """Test the _launch_ui function with a mock launcher."""
 
     class MockLauncher:
@@ -451,7 +451,7 @@ def test_launch_ui(embedded_app, tmp_path: pytest.TempPathFactory):
 
 
 @pytest.mark.embedding
-def test_launch_gui(embedded_app, tmp_path: pytest.TempPathFactory, capfd):
+def test_launch_gui(embedded_app, tmp_path: Path, capfd):
     """Test the GUI is launched for an embedded app."""
     mechdb_path = tmp_path / "test.mechdb"
     embedded_app.save(str(mechdb_path))
@@ -464,9 +464,7 @@ def test_launch_gui(embedded_app, tmp_path: pytest.TempPathFactory, capfd):
 
 
 @pytest.mark.embedding
-def test_launch_gui_with_underscores_in_filename(
-    embedded_app, tmp_path: pytest.TempPathFactory, capfd
-):
+def test_launch_gui_with_underscores_in_filename(embedded_app, tmp_path: Path, capfd):
     """Test GUI launch works for mechdb filenames containing underscores."""
     mechdb_path = tmp_path / "test_with_underscores.mechdb"
     embedded_app.save(str(mechdb_path))
@@ -477,7 +475,7 @@ def test_launch_gui_with_underscores_in_filename(
 
 
 @pytest.mark.embedding
-def test_launch_gui_readonly(embedded_app, tmp_path: pytest.TempPathFactory, capfd):
+def test_launch_gui_readonly(embedded_app, tmp_path: Path, capfd):
     """Test the GUI can be launched in read-only mode for an embedded app."""
     mechdb_path = tmp_path / "test_readonly.mechdb"
     embedded_app.save(str(mechdb_path))
@@ -498,7 +496,7 @@ def test_launch_gui_exception(embedded_app):
 
 
 @pytest.mark.embedding
-def test_launch_gui_no_exe(embedded_app, monkeypatch, tmp_path: pytest.TempPathFactory, capfd):
+def test_launch_gui_no_exe(embedded_app, monkeypatch, tmp_path: Path, capfd):
     """Test executable is retrieved directly when ansys-mechanical can't find path."""
     mechdb_path = tmp_path / "test.mechdb"
     embedded_app.save(str(mechdb_path))
@@ -524,7 +522,7 @@ def test_launch_gui_no_exe(embedded_app, monkeypatch, tmp_path: pytest.TempPathF
 
 
 @pytest.mark.embedding_scripts
-def test_tempfile_cleanup(tmp_path: pytest.TempPathFactory):
+def test_tempfile_cleanup(tmp_path: Path):
     """Test cleanup function to remove the temporary mechdb file and folder."""
     assert tmp_path.is_dir()
     temp_file = tmp_path / "tempfiletest.mechdb"
@@ -564,7 +562,7 @@ def test_tempfile_cleanup(tmp_path: pytest.TempPathFactory):
 
 
 @pytest.mark.embedding_scripts
-def test_attribute_error(tmp_path: pytest.TempPathFactory, pytestconfig, rootdir):
+def test_attribute_error(tmp_path: Path, pytestconfig, rootdir):
     """Test cleanup function to remove the temporary mechdb file and folder."""
     # Change directory to tmp_path
     os.chdir(tmp_path)
@@ -614,25 +612,31 @@ def test_app_execute_script_from_file(embedded_app, rootdir, printer):
 
 
 @pytest.mark.embedding
-def test_app_lock_file_open(embedded_app, tmp_path: pytest.TempPathFactory, caplog):
-    """Test the lock file is removed on open if remove_lock=True."""
-    embedded_app.DataModel.Project.Name = "PROJECT 1"
+def test_app_lock_file_open(embedded_app, tmp_path: Path, caplog):
+    """Test a stale lock file is removed on open if remove_lock=True."""
     project_file = tmp_path / "project.mechdat"
     embedded_app.save_as(str(project_file))
-    with pytest.raises(Exception):
-        embedded_app.save_as(str(project_file))
-    embedded_app.save_as(str(project_file), overwrite=True)
 
-    lock_file = Path(embedded_app.project_directory) / ".mech_lock"
+    # Lock file location used by App._remove_lock_file
+    lock_file = project_file.parent / f"{project_file.stem}_Mech_Files" / ".mech_lock"
 
-    # Assert the lock file exists after saving it
+    # The project directory reported by Mechanical must match that location
+    assert Path(embedded_app.project_directory).resolve() == lock_file.parent.resolve()
+
+    # Close the project, then simulate a stale lock left behind by another session
+    embedded_app.new()
+    lock_file.parent.mkdir(parents=True, exist_ok=True)
+    lock_file.touch()
     assert lock_file.exists()
 
-    # Assert a warning is emitted if the lock file is going to be removed
+    # Assert a warning naming this lock file is emitted when it is removed on open
     with caplog.at_level("WARNING"):
         embedded_app.open(str(project_file), remove_lock=True)
 
-    assert any("Removing the lock file" in message for message in caplog.messages)
+    assert any(
+        "Removing the lock file" in message and str(lock_file) in message
+        for message in caplog.messages
+    )
 
 
 @pytest.mark.embedding
