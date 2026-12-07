@@ -311,12 +311,9 @@ def test_warning_message(test_env, pytestconfig, run_subprocess, rootdir):
         [test_env.python, str(embedded_pythonnet_py), pytestconfig.getoption("ansys_version")]
     )
 
-    # If UserWarning & pythonnet are in the stderr output, set warning to True.
-    # Otherwise, set warning to False
-    warning = True if "UserWarning" and "pythonnet" in stderr.decode() else False
-
-    # # Assert warning message appears for embedded app
-    assert warning, "UserWarning should appear in the output of the script"
+    stderr = stderr.decode()
+    assert "UserWarning" in stderr
+    assert "pythonnet" in stderr
 
 
 @pytest.mark.embedding_scripts
@@ -374,12 +371,10 @@ def test_shims_import_material(embedded_app, assets):
 @pytest.mark.embedding
 def test_rm_lockfile(embedded_app, tmp_path: pytest.TempPathFactory):
     """Test lock file is removed on close of embedded application."""
-    mechdat_path = tmp_path / "test.mechdat"
-    embedded_app.save(str(mechdat_path))
-    embedded_app.close()
-
+    embedded_app.save(str(tmp_path / "test.mechdat"))
     lockfile_path = Path(embedded_app.project_directory) / ".mech_lock"
-    # Assert lock file path does not exist
+    assert lockfile_path.exists()
+    embedded_app.close()
     assert not lockfile_path.exists()
 
 
