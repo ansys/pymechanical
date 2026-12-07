@@ -32,10 +32,10 @@ import ansys.tools.common.path as atp
 import click
 
 from ansys.mechanical.core import _installation
+from ansys.mechanical.core._capabilities import Capabilities
 from ansys.mechanical.core._welcome import render_welcome
 from ansys.mechanical.core.embedding.appdata import UniqueUserProfile
 from ansys.mechanical.core.feature_flags import get_command_line_arguments, get_feature_flag_names
-from ansys.mechanical.core.misc import has_grpc_service_pack
 
 DRY_RUN = False
 """Dry run constant."""
@@ -136,13 +136,14 @@ def _cli_impl(
             f"Invalid engine type '{enginetype}'. Valid options are: ironpython, cpython"
         )
 
-    # Ask the installation being launched; fall back to a version lookup without one.
     supports_grpc = False
     if port:
         if installation is not None:
             supports_grpc = installation.secure_grpc
         elif version:
-            supports_grpc = has_grpc_service_pack(version)
+            # Without an installation there is no builddate.txt to read, so only
+            # releases where every build supports secure gRPC qualify.
+            supports_grpc = Capabilities(version).grpc_service_pack == 0
 
     # Validate and set defaults for gRPC options
     if port:
@@ -307,7 +308,7 @@ def _cli_impl(
             #        the user only sees the message when the server is ready.
             print(f"Serving on port {port}")
 
-            if supports_grpc:
+            if not supports_grpc:
                 print("Transport mode: insecure (legacy - no advanced gRPC support)")
                 print("Using insecure connection - no authentication or encryption")
             else:

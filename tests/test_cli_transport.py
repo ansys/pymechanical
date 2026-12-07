@@ -523,3 +523,21 @@ def test_cli_rejects_secure_mode_for_installation_without_service_pack(disable_c
             transport_mode="mtls",
             installation=Installation(252, root),
         )
+
+
+@pytest.mark.cli
+def test_cli_version_without_installation_skips_service_pack_lookup(
+    disable_cli, tmp_path, monkeypatch
+):
+    """Test that a version alone never reads builddate.txt from a looked-up installation."""
+    from ansys.mechanical.core import _installation
+
+    root = tmp_path / "v252"
+    root.mkdir()
+    (root / "builddate.txt").write_text("2025 R2 SP03\n", encoding="utf-8")
+    found = _installation.Installation(252, root)
+    monkeypatch.setattr(_installation, "find", lambda *_args, **_kwargs: found)
+
+    args, _ = _cli_impl(exe="AnsysWBU.exe", version=252, port=10000, transport_mode="insecure")
+
+    assert "--transport-mode" not in args
