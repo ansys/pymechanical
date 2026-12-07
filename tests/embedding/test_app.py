@@ -28,7 +28,6 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from tempfile import NamedTemporaryFile
 import time
 
 import pytest
@@ -71,7 +70,7 @@ def test_app_save_open(embedded_app, tmp_path: pytest.TempPathFactory):
         embedded_app.save()
 
     embedded_app.DataModel.Project.Name = "PROJECT 1"
-    project_file = tmp_path / f"{NamedTemporaryFile().name}.mechdat"
+    project_file = tmp_path / "project.mechdat"
     project_file_str = str(project_file)
 
     embedded_app.save_as(project_file_str)
@@ -93,6 +92,7 @@ def test_app_save_open(embedded_app, tmp_path: pytest.TempPathFactory):
     embedded_app.new()
 
 
+@pytest.mark.embedding
 def test_normalize_file_path_returns_absolute_path(tmp_path):
     """Test filename-only paths are normalized to absolute paths."""
     original_cwd = Path.cwd()
@@ -617,7 +617,7 @@ def test_app_execute_script_from_file(embedded_app, rootdir, printer):
 def test_app_lock_file_open(embedded_app, tmp_path: pytest.TempPathFactory, caplog):
     """Test the lock file is removed on open if remove_lock=True."""
     embedded_app.DataModel.Project.Name = "PROJECT 1"
-    project_file = tmp_path / f"{NamedTemporaryFile().name}.mechdat"
+    project_file = tmp_path / "project.mechdat"
     embedded_app.save_as(str(project_file))
     with pytest.raises(Exception):
         embedded_app.save_as(str(project_file))
