@@ -28,7 +28,6 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from tempfile import NamedTemporaryFile
 import time
 
 import pytest
@@ -61,17 +60,16 @@ def test_deprecation_warning(embedded_app):
 
 
 @pytest.mark.embedding
-def test_app_save_open(embedded_app, tmp_path: pytest.TempPathFactory):
+def test_app_save_open(embedded_app, tmp_path: Path):
     """Test save and open of the Application class."""
     import clr  # noqa: F401
     import System
 
-    # save without a save_as throws an exception
     with pytest.raises(System.Exception):
         embedded_app.save()
 
     embedded_app.DataModel.Project.Name = "PROJECT 1"
-    project_file = tmp_path / f"{NamedTemporaryFile().name}.mechdat"
+    project_file = tmp_path / "project.mechdat"
     project_file_str = str(project_file)
 
     embedded_app.save_as(project_file_str)
@@ -79,7 +77,7 @@ def test_app_save_open(embedded_app, tmp_path: pytest.TempPathFactory):
     project_file_directory = str(project_file.with_suffix("")) + "_Mech_Files" + os.sep
     assert project_file_directory == embedded_app.project_directory
 
-    with pytest.raises(Exception):
+    with pytest.raises(FileExistsError):
         embedded_app.save_as(project_file_str)
     embedded_app.save_as(project_file_str, overwrite=True)
     embedded_app.new()
@@ -93,6 +91,7 @@ def test_app_save_open(embedded_app, tmp_path: pytest.TempPathFactory):
     embedded_app.new()
 
 
+@pytest.mark.embedding
 def test_normalize_file_path_returns_absolute_path(tmp_path):
     """Test filename-only paths are normalized to absolute paths."""
     original_cwd = Path.cwd()
@@ -108,10 +107,8 @@ def test_normalize_file_path_returns_absolute_path(tmp_path):
 
 @pytest.mark.embedding
 def test_app_update_globals_after_open(embedded_app, assets, graphics_test_mechdb_file):
-    """Test save and open of the Application class."""
+    """Test that the global ``Model`` points to the opened project after ``update_globals``."""
     embedded_app.update_globals(globals())
-    # unless the global "Model" has been redirected to point to the new model from the project file
-    # this will throw an exception
     embedded_app.new()
     embedded_app.open(str(graphics_test_mechdb_file))
     Model.AddNamedSelection()  # noqa
@@ -119,7 +116,7 @@ def test_app_update_globals_after_open(embedded_app, assets, graphics_test_mechd
 
 @pytest.mark.embedding
 def test_explicit_interface(embedded_app):
-    """Test save and open of the Application class."""
+    """Test that ``Ids`` is accessible through the explicit interface."""
     embedded_app.update_globals(globals())
     try:
         namedselection = embedded_app.Model.AddNamedSelection()
@@ -183,16 +180,7 @@ def test_app_print_tree(embedded_app, capsys, assets):
 
 @pytest.mark.embedding
 def test_app_poster(embedded_app, printer):
-    """The getters of app should be usable after a new().
-
-    The C# objects referred to by ExtAPI, Model, DataModel, and Tree
-    are reset on each call to app.new(), so storing them in
-    global variables will be broken.
-
-    To resolve this, we have to wrap those objects, and ensure
-    that they properly redirect the calls to the appropriate C#
-    object after a new()
-    """
+    """Test that the poster runs work from a background thread on the main thread."""
     version = embedded_app.version
     if os.name != "nt" and version < 242:
         """This test is effectively disabled for versions older than 242 on linux.
@@ -242,10 +230,6 @@ def test_app_poster(embedded_app, printer):
     change_name_thread = threading.Thread(target=change_name_async, args=(poster,))
     change_name_thread.start()
 
-    # The poster can't do anything unless the main thread is receiving
-    # messages. The `sleep` utility puts Mechanical's main thread to
-    # idle and only execute actions that have been posted to its main
-    # thread, e.g. `change_name` that was posted by the poster.
     while True:
         utils.sleep(40)
         if not change_name_thread.is_alive():
@@ -284,11 +268,9 @@ def test_app_getters_notstale(embedded_app):
 @pytest.mark.python_env
 def test_warning_message(test_env, pytestconfig, run_subprocess, rootdir):
     """Test Python.NET warning of the embedded instance using a test-scoped Python environment."""
-    # set these to None to see output in the terminal
     stdout = subprocess.DEVNULL
     stderr = subprocess.DEVNULL
 
-    # Install pymechanical
     subprocess.check_call(
         [test_env.python, "-m", "pip", "install", "-e", "."],
         cwd=rootdir,
@@ -297,7 +279,6 @@ def test_warning_message(test_env, pytestconfig, run_subprocess, rootdir):
         stderr=stderr,
     )
 
-    # Install pythonnet
     subprocess.check_call(
         [test_env.python, "-m", "pip", "install", "pythonnet"],
         env=test_env.env,
@@ -305,18 +286,14 @@ def test_warning_message(test_env, pytestconfig, run_subprocess, rootdir):
         stderr=stderr,
     )
 
-    # Initialize with pythonnet
     embedded_pythonnet_py = Path(rootdir) / "tests" / "scripts" / "pythonnet_warning.py"
     process, stdout, stderr = run_subprocess(
         [test_env.python, str(embedded_pythonnet_py), pytestconfig.getoption("ansys_version")]
     )
 
-    # If UserWarning & pythonnet are in the stderr output, set warning to True.
-    # Otherwise, set warning to False
-    warning = True if "UserWarning" and "pythonnet" in stderr.decode() else False
-
-    # # Assert warning message appears for embedded app
-    assert warning, "UserWarning should appear in the output of the script"
+    stderr = stderr.decode()
+    assert "UserWarning" in stderr
+    assert "pythonnet" in stderr
 
 
 @pytest.mark.embedding_scripts
@@ -338,7 +315,6 @@ def test_building_gallery(pytestconfig, run_subprocess, rootdir):
     )
     stderr = stderr.decode()
 
-    # Assert Exception
     assert "Cannot have more than one embedded mechanical instance" in stderr
 
     process, stdout, stderr = run_subprocess(
@@ -346,7 +322,6 @@ def test_building_gallery(pytestconfig, run_subprocess, rootdir):
     )
     stdout = stdout.decode()
 
-    # Assert stdout after launching multiple instances
     assert "Multiple App launched with building gallery flag on" in stdout
 
 
@@ -372,14 +347,12 @@ def test_shims_import_material(embedded_app, assets):
 
 
 @pytest.mark.embedding
-def test_rm_lockfile(embedded_app, tmp_path: pytest.TempPathFactory):
+def test_rm_lockfile(embedded_app, tmp_path: Path):
     """Test lock file is removed on close of embedded application."""
-    mechdat_path = tmp_path / "test.mechdat"
-    embedded_app.save(str(mechdat_path))
-    embedded_app.close()
-
+    embedded_app.save(str(tmp_path / "test.mechdat"))
     lockfile_path = Path(embedded_app.project_directory) / ".mech_lock"
-    # Assert lock file path does not exist
+    assert lockfile_path.exists()
+    embedded_app.close()
     assert not lockfile_path.exists()
 
 
@@ -389,13 +362,12 @@ def test_app_execute_script(embedded_app):
     embedded_app.update_globals(globals())
     result = embedded_app.execute_script("2+3")
     assert result == 5
-    with pytest.raises(Exception):
-        # This will throw an exception since no module named test available
+    with pytest.raises(RuntimeError):
         embedded_app.execute_script("import test")
 
 
 @pytest.mark.embedding
-def test_launch_ui(embedded_app, tmp_path: pytest.TempPathFactory):
+def test_launch_ui(embedded_app, tmp_path: Path):
     """Test the _launch_ui function with a mock launcher."""
 
     class MockLauncher:
@@ -411,13 +383,8 @@ def test_launch_ui(embedded_app, tmp_path: pytest.TempPathFactory):
 
         def save_temp_copy(self, app):
             """Save a new mechdb file with a temporary name."""
-            # Identify the mechdb of the saved session from save_original()
             self.ops.append("get_saved_session")
-
-            # Get name of NamedTemporaryFile
             self.ops.append("get_name_temp_file")
-
-            # Save app with name of temporary file
             self.ops.append("save_as")
 
             return "", ""
@@ -432,19 +399,14 @@ def test_launch_ui(embedded_app, tmp_path: pytest.TempPathFactory):
 
             return []
 
-    # Create an instance of the MockLauncher object
     m = MockLauncher()
 
-    # Check that _launch_ui raises an Exception when it hasn't been saved yet
     with pytest.raises(Exception):
         _launch_ui(embedded_app, m)
 
     mechdb_path = tmp_path / "test.mechdb"
-    # Save a test.mechdb file
     embedded_app.save(str(mechdb_path))
-    # Launch the UI with the mock class
     _launch_ui(embedded_app, False, m)
-    # Close the embedded_app
     embedded_app.close()
 
     assert m.ops[0] == "save"
@@ -456,7 +418,7 @@ def test_launch_ui(embedded_app, tmp_path: pytest.TempPathFactory):
 
 
 @pytest.mark.embedding
-def test_launch_gui(embedded_app, tmp_path: pytest.TempPathFactory, capfd):
+def test_launch_gui(embedded_app, tmp_path: Path, capfd):
     """Test the GUI is launched for an embedded app."""
     mechdb_path = tmp_path / "test.mechdb"
     embedded_app.save(str(mechdb_path))
@@ -469,9 +431,7 @@ def test_launch_gui(embedded_app, tmp_path: pytest.TempPathFactory, capfd):
 
 
 @pytest.mark.embedding
-def test_launch_gui_with_underscores_in_filename(
-    embedded_app, tmp_path: pytest.TempPathFactory, capfd
-):
+def test_launch_gui_with_underscores_in_filename(embedded_app, tmp_path: Path, capfd):
     """Test GUI launch works for mechdb filenames containing underscores."""
     mechdb_path = tmp_path / "test_with_underscores.mechdb"
     embedded_app.save(str(mechdb_path))
@@ -482,7 +442,7 @@ def test_launch_gui_with_underscores_in_filename(
 
 
 @pytest.mark.embedding
-def test_launch_gui_readonly(embedded_app, tmp_path: pytest.TempPathFactory, capfd):
+def test_launch_gui_readonly(embedded_app, tmp_path: Path, capfd):
     """Test the GUI can be launched in read-only mode for an embedded app."""
     mechdb_path = tmp_path / "test_readonly.mechdb"
     embedded_app.save(str(mechdb_path))
@@ -496,19 +456,17 @@ def test_launch_gui_readonly(embedded_app, tmp_path: pytest.TempPathFactory, cap
 @pytest.mark.embedding
 def test_launch_gui_exception(embedded_app):
     """Test an exception is raised when the embedded_app has not been saved yet."""
-    # Assert that an exception is raised
-    with pytest.raises(Exception):
+    with pytest.raises(RuntimeError, match="must have already been saved"):
         embedded_app.launch_gui(delete_tmp_on_close=False)
     embedded_app.close()
 
 
 @pytest.mark.embedding
-def test_launch_gui_no_exe(embedded_app, monkeypatch, tmp_path: pytest.TempPathFactory, capfd):
+def test_launch_gui_no_exe(embedded_app, monkeypatch, tmp_path: Path, capfd):
     """Test executable is retrieved directly when ansys-mechanical can't find path."""
     mechdb_path = tmp_path / "test.mechdb"
     embedded_app.save(str(mechdb_path))
 
-    # Patch get_mechanical_path to return None
     def mock_popen(args=[]):
         raise Exception("Could not find Mechanical executable")
 
@@ -529,22 +487,18 @@ def test_launch_gui_no_exe(embedded_app, monkeypatch, tmp_path: pytest.TempPathF
 
 
 @pytest.mark.embedding_scripts
-def test_tempfile_cleanup(tmp_path: pytest.TempPathFactory):
+def test_tempfile_cleanup(tmp_path: Path):
     """Test cleanup function to remove the temporary mechdb file and folder."""
     assert tmp_path.is_dir()
     temp_file = tmp_path / "tempfiletest.mechdb"
     temp_folder = tmp_path / "tempfiletest_Mech_Files"
 
-    # Make temporary file
     temp_file.touch()
-    # Make temporary folder
     temp_folder.mkdir()
 
-    # Assert the file and folder exist
     assert temp_file.exists()
     assert temp_folder.exists()
 
-    # Run process
     if os.name == "nt":
         process = subprocess.Popen(
             ["ping", "127.0.0.1", "-n", "2"],
@@ -560,41 +514,33 @@ def test_tempfile_cleanup(tmp_path: pytest.TempPathFactory):
     pid = process.pid
     assert process.wait() == 0
 
-    # Remove the temporary file and folder
     cleanup_gui(pid, temp_file)
 
-    # Assert the file and folder do not exist
     assert not temp_file.exists()
     assert not temp_folder.exists()
 
 
 @pytest.mark.embedding_scripts
-def test_attribute_error(tmp_path: pytest.TempPathFactory, pytestconfig, rootdir):
-    """Test cleanup function to remove the temporary mechdb file and folder."""
-    # Change directory to tmp_path
+def test_attribute_error(tmp_path: Path, pytestconfig, rootdir):
+    """Test that a local Ansys folder causes an assembly resolution error."""
     os.chdir(tmp_path)
 
-    # Get the version
     version = pytestconfig.getoption("ansys_version")
 
-    # Create the Ansys folder in tmp_path and assert it exists
     temp_folder = tmp_path / "Ansys"
     temp_folder.mkdir()
     assert temp_folder.exists()
 
-    # Copy the run_embedded_app.py script to tmp_path
     embedded_py = Path(rootdir) / "tests" / "scripts" / "run_embedded_app.py"
     tmp_file_script = tmp_path / "run_embedded_app.py"
     shutil.copyfile(embedded_py, tmp_file_script)
 
-    # Run the script and assert the AttributeError is raised
     stdout, stderr = subprocess.Popen(
         [sys.executable, str(tmp_file_script), "--version", version],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     ).communicate()
 
-    # Assert the AttributeError is raised
     assert "Unable to resolve Mechanical assemblies." in stderr.decode()
 
     os.chdir(rootdir)
@@ -607,8 +553,7 @@ def test_app_execute_script_from_file(embedded_app, rootdir, printer):
 
     printer("Running run_python_error.py")
     error_script_path = Path(rootdir) / "tests" / "scripts" / "run_python_error.py"
-    with pytest.raises(Exception) as exc_info:
-        # This will throw an exception since no module named test available
+    with pytest.raises(RuntimeError) as exc_info:
         embedded_app.execute_script_from_file(str(error_script_path))
     assert "name 'get_myname' is not defined" in str(exc_info.value)
 
@@ -619,25 +564,27 @@ def test_app_execute_script_from_file(embedded_app, rootdir, printer):
 
 
 @pytest.mark.embedding
-def test_app_lock_file_open(embedded_app, tmp_path: pytest.TempPathFactory, caplog):
-    """Test the lock file is removed on open if remove_lock=True."""
-    embedded_app.DataModel.Project.Name = "PROJECT 1"
-    project_file = tmp_path / f"{NamedTemporaryFile().name}.mechdat"
+def test_app_lock_file_open(embedded_app, tmp_path: Path, caplog):
+    """Test a stale lock file is removed on open if remove_lock=True."""
+    project_file = tmp_path / "project.mechdat"
     embedded_app.save_as(str(project_file))
-    with pytest.raises(Exception):
-        embedded_app.save_as(str(project_file))
-    embedded_app.save_as(str(project_file), overwrite=True)
 
-    lock_file = Path(embedded_app.project_directory) / ".mech_lock"
+    lock_file = project_file.parent / f"{project_file.stem}_Mech_Files" / ".mech_lock"
 
-    # Assert the lock file exists after saving it
+    assert Path(embedded_app.project_directory).resolve() == lock_file.parent.resolve()
+
+    embedded_app.new()
+    lock_file.parent.mkdir(parents=True, exist_ok=True)
+    lock_file.touch()
     assert lock_file.exists()
 
-    # Assert a warning is emitted if the lock file is going to be removed
     with caplog.at_level("WARNING"):
         embedded_app.open(str(project_file), remove_lock=True)
 
-    assert any("Removing the lock file" in message for message in caplog.messages)
+    assert any(
+        "Removing the lock file" in message and str(lock_file) in message
+        for message in caplog.messages
+    )
 
 
 @pytest.mark.embedding
@@ -732,7 +679,6 @@ def test_app_feature_flags(run_subprocess, pytestconfig, rootdir, printer):
     assert "ThermalShells is enabled" in stdout
     assert "MultistageHarmonic is enabled" in stdout
 
-    # Test that feature flags are not enabled by default
     process, stdout, stderr = run_subprocess(
         [
             sys.executable,
