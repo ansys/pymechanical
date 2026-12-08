@@ -27,7 +27,6 @@ import pytest
 import ansys.mechanical.core.misc as misc
 
 
-@pytest.mark.remote_session_launch
 def test_valid_start_instance():
     """Test for valid start instance."""
     assert misc.check_valid_start_instance("true")
@@ -45,7 +44,6 @@ def test_valid_start_instance():
         misc.check_valid_start_instance("hello")
 
 
-@pytest.mark.remote_session_launch
 def test_is_float():
     """Test for is_float function."""
     assert misc.is_float("1.3")

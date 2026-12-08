@@ -50,6 +50,11 @@ jobs:
           name: coverage-file-tests
           path: cov-dir/normal
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-file-tests-unit
+          path: cov-dir/unit
+
       - name: Display structure of downloaded files
         run: ls -Ra
 
@@ -59,6 +64,7 @@ jobs:
           mv cov-dir/embedding-scripts/.coverage .coverage.EmbeddingScripts
           mv cov-dir/launch/.coverage .coverage.Launch
           mv cov-dir/normal/.coverage .coverage.Normal
+          mv cov-dir/unit/.coverage .coverage.Unit
           rm -rf cov-dir
 
       - name: Generate .coveragerc file
