@@ -32,7 +32,6 @@ import ansys.tools.common.path as atp
 from click.testing import CliRunner
 import pytest
 
-from ansys.mechanical.core import _installation
 from ansys.mechanical.core.embedding.initializer import SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS
 from ansys.mechanical.core.ide_config import (
     cli as ideconfig_cli,
@@ -45,18 +44,6 @@ STUBS_LOC = get_stubs_location()
 STUBS_REVNS = get_stubs_versions(STUBS_LOC)
 MIN_STUBS_REVN = min(STUBS_REVNS)
 MAX_STUBS_REVN = max(STUBS_REVNS)
-
-
-def _fake_installation(monkeypatch, tmp_path, version):
-    """Make ``_installation.find`` return a Mechanical ``version`` under ``tmp_path``.
-
-    CLI entry points look up an installation before doing anything else. This
-    lets those tests run on machines (such as the unit-test CI runner) where
-    Mechanical is not installed.
-    """
-    installation = _installation.Installation(version, tmp_path / f"v{version}")
-    monkeypatch.setattr(_installation, "find", lambda *args, **kwargs: installation)
-    return installation
 
 
 @pytest.mark.cli
@@ -357,17 +344,11 @@ def test_ideconfig_cli_ide_exception(pytestconfig):
 
 
 @pytest.mark.cli
-@pytest.mark.version_range(MIN_STUBS_REVN, MAX_STUBS_REVN)
-def test_ideconfig_cli_user_settings(pytestconfig, tmp_path, monkeypatch):
+def test_ideconfig_cli_user_settings():
     """Test the IDE configuration updates user settings.json."""
-    # Get the revision number
-    revision = int(pytestconfig.getoption("ansys_version"))
+    revision = MAX_STUBS_REVN
     stubs_location = get_stubs_location()
-    # Point user settings to a temporary directory
-    if "win" in sys.platform:
-        monkeypatch.setenv("APPDATA", str(tmp_path))
-    elif "lin" in sys.platform:
-        monkeypatch.setenv("HOME", str(tmp_path))
+    # The user profile is a temporary folder (see ``isolate_from_host``).
     settings_json = get_settings_location()
     settings_json.parent.mkdir(parents=True, exist_ok=True)
     settings_json.write_text('{"editor.tabSize": 4}', encoding="utf-8")
@@ -388,11 +369,9 @@ def test_ideconfig_cli_user_settings(pytestconfig, tmp_path, monkeypatch):
 
 
 @pytest.mark.cli
-@pytest.mark.version_range(MIN_STUBS_REVN, MAX_STUBS_REVN)
-def test_ideconfig_cli_workspace_settings(pytestconfig, tmp_path, monkeypatch):
+def test_ideconfig_cli_workspace_settings(tmp_path, monkeypatch):
     """Test the IDE configuration updates workspace settings.json."""
-    # Set the revision number
-    revision = int(pytestconfig.getoption("ansys_version"))
+    revision = MAX_STUBS_REVN
     stubs_location = get_stubs_location()
     # Set a temporary workspace with a .vscode/settings.json file
     workspace = tmp_path / "workspace"
@@ -504,20 +483,12 @@ def test_ideconfig_cli_default(test_env, run_subprocess, rootdir, pytestconfig):
     assert venv_loc in stdout
 
 
-@pytest.fixture
-def user_settings_in_tmp(monkeypatch, tmp_path):
-    """Point the VS Code user settings at ``tmp_path`` instead of the real user profile."""
-    monkeypatch.setenv("APPDATA", str(tmp_path))
-    monkeypatch.setenv("HOME", str(tmp_path))
-    return get_settings_location()
-
-
 @pytest.mark.cli
-def test_ideconfig_revision_max_min(user_settings_in_tmp):
+def test_ideconfig_revision_max_min():
     """Test the IDE configuration location when no arguments are supplied."""
     # Set the revision number to be greater than the maximum stubs revision number
     stubs_location = get_stubs_location()
-    settings_json = user_settings_in_tmp
+    settings_json = get_settings_location()
 
     # Set the revision number to be greater than the maximum stubs revision number
     gt_max_revision = MAX_STUBS_REVN + 10
@@ -549,11 +520,11 @@ def test_ideconfig_revision_max_min(user_settings_in_tmp):
 
 
 @pytest.mark.cli
-def test_ideconfig_no_revision(monkeypatch, tmp_path, user_settings_in_tmp):
+def test_ideconfig_no_revision(fake_mechanical_install):
     """Test the IDE configuration uses the installed Mechanical version when none is given."""
     stubs_location = get_stubs_location()
-    settings_json = user_settings_in_tmp
-    _fake_installation(monkeypatch, tmp_path, MAX_STUBS_REVN)
+    settings_json = get_settings_location()
+    fake_mechanical_install(MAX_STUBS_REVN)
 
     runner = CliRunner()
     result = runner.invoke(ideconfig_cli, ["--ide", "vscode", "--target", "user"])
@@ -565,10 +536,8 @@ def test_ideconfig_no_revision(monkeypatch, tmp_path, user_settings_in_tmp):
 
 
 @pytest.mark.cli
-def test_ideconfig_no_revision_without_installation(monkeypatch):
+def test_ideconfig_no_revision_without_installation():
     """Test the IDE configuration fails clearly when no revision is given and none is installed."""
-    monkeypatch.setattr(_installation, "find", lambda *args, **kwargs: None)
-
     result = CliRunner().invoke(ideconfig_cli, ["--ide", "vscode", "--target", "user"])
 
     assert result.exit_code != 0
@@ -611,9 +580,9 @@ def test_cli_engine_type_selection(disable_cli, pytestconfig):
 
 
 @pytest.mark.cli
-def test_cli_enginetype_errors(disable_cli, monkeypatch, tmp_path):
+def test_cli_enginetype_errors(disable_cli, fake_mechanical_install):
     """Test that the cpython engine type is rejected before 2026 R1."""
-    _fake_installation(monkeypatch, tmp_path, 252)
+    fake_mechanical_install(252)
 
     result = CliRunner().invoke(
         cli, ["--revision", "252", "--input-script", "foo.py", "--enginetype", "cpython"]
@@ -627,10 +596,8 @@ def test_cli_enginetype_errors(disable_cli, monkeypatch, tmp_path):
 
 
 @pytest.mark.cli
-def test_cli_without_installation(disable_cli, monkeypatch):
+def test_cli_without_installation(disable_cli):
     """Test the CLI fails clearly when no Mechanical installation is found."""
-    monkeypatch.setattr(_installation, "find", lambda *args, **kwargs: None)
-
     result = CliRunner().invoke(cli, ["--revision", "261"])
 
     assert result.exit_code != 0

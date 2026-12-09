@@ -35,12 +35,11 @@ import ansys.tools.common.path as atp
 import pytest
 
 import ansys.mechanical.core as pymechanical
-from ansys.mechanical.core import LocalMechanicalPool
+from ansys.mechanical.core import LocalMechanicalPool, _installation
 from ansys.mechanical.core._version import SUPPORTED_MECHANICAL_VERSIONS
 from ansys.mechanical.core.embedding.addins import AddinConfiguration
 from ansys.mechanical.core.errors import MechanicalExitedError
 from ansys.mechanical.core.examples import download_file
-from ansys.mechanical.core.misc import get_mechanical_bin
 import ansys.mechanical.core.run
 
 # to run tests with multiple markers
@@ -54,41 +53,25 @@ import ansys.mechanical.core.run
 # pytest -m "remote_session_launch or remote_session_connect or embedding"
 # pytest -m "embedding and not python_env"
 
-# Check if Mechanical is installed
-# NOTE: checks in this order to get the newest installed version
-
 # Ignore functions starts with `test` from scripts folder
 collect_ignore = ["scripts"]
 
-valid_rver = [str(each) for each in SUPPORTED_MECHANICAL_VERSIONS]
+# The Mechanical version tests target when no Mechanical is needed and
+# ``--ansys-version`` is not given: the latest supported version. Runs that start
+# Mechanical use the installed version instead (see ``_resolve_ansys_version``).
+DEFAULT_ANSYS_VERSION = max(SUPPORTED_MECHANICAL_VERSIONS)
 
-EXEC_FILE = None
-for rver in valid_rver:
-    if Path(get_mechanical_bin(rver)).is_file():
-        EXEC_FILE = get_mechanical_bin(rver)
-        break
-
-
-# Cache if gRPC Mechanical is installed.
-#
-# minimum version on linux.
-# Override this if running on CI/CD and PYMAPDL_PORT has been specified
 ON_CI = "PYMECHANICAL_START_INSTANCE" in os.environ and "PYMECHANICAL_PORT" in os.environ
-HAS_GRPC = int(rver) >= 242 or ON_CI
 
 
 def pytest_report_header(config):
     """Add Ansys Mechanical session info to the pytest report header."""
     width = shutil.get_terminal_size((80, 20))[0]
-
-    # --- Determine version ---
-    cli_version = config.getoption("--ansys-version", default=None)
-    if cli_version:
-        version_str = f"{cli_version}"
+    requested = config.getoption("--ansys-version") or "not given (see the end of the run)"
 
     text = []
     text.append(" PyMechanical test session ".center(width, "-"))
-    text.append(f"Ansys Mechanical version : {version_str}")
+    text.append(f"--ansys-version          : {requested}")
     text.append(f"Session flags            : ON_CI ({ON_CI})")
     text.append(f"Platform                 : {sys.platform}")
 
@@ -135,6 +118,91 @@ def _default_skip_reason(item):
     return None
 
 
+def _needs_host(item) -> bool:
+    """Whether ``item`` needs the real Mechanical installation, server, or environment."""
+    return any(item.get_closest_marker(name) for name in HEAVY_MARKERS)
+
+
+# Environment variables that tell PyMechanical where Mechanical is, or which
+# server to connect to. CI sets the PYMECHANICAL_* ones for the whole workflow.
+_HOST_MECHANICAL_ENV = ("PYMECHANICAL_START_INSTANCE", "PYMECHANICAL_PORT", "PYMECHANICAL_IP")
+
+
+@pytest.fixture(autouse=True)
+def isolate_from_host(request, monkeypatch, tmp_path_factory):
+    """Run tests without a heavy marker as if Mechanical were not installed.
+
+    Tests without a heavy marker (see ``HEAVY_MARKERS``) must behave the same on a
+    developer machine with several Mechanical versions and on a CI runner with
+    none. For those tests:
+
+    - No installation is found: ``AWP_ROOT*`` variables are removed and the
+      ``ansys-tools-path`` locators find nothing (including a saved path).
+    - Server settings (``PYMECHANICAL_PORT`` and similar) are removed.
+    - The user profile (``HOME``, ``USERPROFILE``, ``APPDATA``, ``LOCALAPPDATA``)
+      is an empty temporary folder, so nothing is read from or written to the
+      real one.
+
+    Tests that need an installation request the ``fake_mechanical_install`` fixture.
+    Tests with a heavy marker see the real machine.
+    """
+    if _needs_host(request.node):
+        return
+
+    for key in [key for key in os.environ if key.startswith("AWP_ROOT")]:
+        monkeypatch.delenv(key)
+    for key in _HOST_MECHANICAL_ENV:
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(atp, "get_mechanical_path", lambda *args, **kwargs: None)
+    monkeypatch.setattr(atp, "find_mechanical", lambda *args, **kwargs: ("", ""))
+
+    home = tmp_path_factory.mktemp("home")
+    for key in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(key, str(home))
+    monkeypatch.setenv("APPDATA", str(home / "AppData" / "Roaming"))
+    monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData" / "Local"))
+
+
+@pytest.fixture
+def fake_mechanical_install(monkeypatch, tmp_path_factory):
+    """Return a function that creates a fake Mechanical installation for the test.
+
+    No Mechanical is needed: this only creates folders. Use it in tests without a
+    heavy marker, which otherwise see no installation at all (see
+    ``isolate_from_host``), to test code that looks an installation up.
+
+    ``fake_mechanical_install(version, service_pack=None)`` creates an
+    installation folder for ``version`` (with ``builddate.txt`` naming
+    ``service_pack``, if given), points ``AWP_ROOT<version>`` at it, makes the
+    ``ansys-tools-path`` locator return its executable, and returns the
+    ``Installation``. Calling it again adds another installation; the locator
+    returns the latest one.
+    """
+    installations = {}
+
+    def locate(allow_input=False, version=None):
+        if not installations:
+            return None
+        found = installations.get(version) or installations[max(installations)]
+        return str(found.executable)
+
+    def install(version: int, service_pack: int | None = None) -> _installation.Installation:
+        root = tmp_path_factory.mktemp("ansys_inc") / f"v{version}"
+        root.mkdir()
+        build = f"Build {version}"
+        if service_pack is not None:
+            build += f" SP{service_pack:02d}"
+        (root / "builddate.txt").write_text(build + "\n", encoding="utf-8")
+
+        installation = _installation.Installation(version, root)
+        installations[version] = installation
+        monkeypatch.setenv(f"AWP_ROOT{version}", str(root))
+        monkeypatch.setattr(atp, "get_mechanical_path", locate)
+        return installation
+
+    return install
+
+
 def _version_skip_reason(item, ansys_version: int):
     """Return a skip reason if ``item`` is not valid for ``ansys_version``."""
     minimum = item.get_closest_marker("minimum_version")
@@ -159,15 +227,77 @@ def _platform_skip_reason(item):
     return None
 
 
+# Markers whose tests start Mechanical from the local installation, so the
+# version must be installed. ``remote_session_connect`` connects to a server that
+# is already running, and ``python_env`` only creates a virtual environment.
+_STARTS_MECHANICAL = ("embedding", "embedding_scripts", "remote_session_launch")
+
+# The Mechanical version this run uses, once resolved during collection.
+_RESOLVED_VERSION = pytest.StashKey[str]()
+
+
+def _installed_versions() -> list[int]:
+    """Return the Mechanical versions installed on this machine, newest first."""
+    versions = set(_installation.installed())
+    located = _installation.find(prefer_locator=True)
+    if located is not None:
+        versions.add(located.version)
+    return sorted(versions, reverse=True)
+
+
+def _resolve_ansys_version(config, items) -> str:
+    """Return the Mechanical version for this run, and check it is installed.
+
+    - ``--ansys-version`` given: that version.
+    - Otherwise, if a test that starts Mechanical will run: the installed version
+      (the one PyMechanical finds by default, so the same as a user would get).
+    - Otherwise: ``DEFAULT_ANSYS_VERSION``, the latest supported version.
+
+    If a test that starts Mechanical will run, the version must be installed.
+    Otherwise the run stops with one error, instead of every test failing.
+    """
+    requested = config.getoption("--ansys-version")
+    starts_mechanical = any(
+        item.get_closest_marker(name) for item in items for name in _STARTS_MECHANICAL
+    )
+    if not starts_mechanical:
+        return requested or str(DEFAULT_ANSYS_VERSION)
+
+    if requested is None:
+        located = _installation.find(prefer_locator=True)
+        if located is None:
+            raise pytest.UsageError(
+                "The selected tests start Mechanical, but no installation was found. "
+                "Set AWP_ROOT<version> (for example AWP_ROOT261) or pass --ansys-version."
+            )
+        return str(located.version)
+
+    if int(requested) not in _installed_versions():
+        found = ", ".join(map(str, _installed_versions())) or "none"
+        raise pytest.UsageError(
+            f"--ansys-version {requested} is not installed, but the selected tests start "
+            f"Mechanical. Installed versions: {found}. Set AWP_ROOT{requested} or pass "
+            "one of the installed versions."
+        )
+    return requested
+
+
+@pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config, items):
     """Skip tests whose requirements are not met by this pytest run.
+
+    Runs after pytest has removed the tests that ``-m`` and ``-k`` deselect, so
+    ``items`` holds only the tests that will run.
 
     Markers are matched with ``get_closest_marker``, not ``item.keywords``.
     ``item.keywords`` also holds the names of the folders a test lives in, so a
     keyword check for ``embedding`` matches every test under ``tests/embedding``.
     """
     apply_default_skips = not (config.option.keyword or config.option.markexpr)
-    ansys_version = int(config.getoption("--ansys-version"))
+    selected = [item for item in items if not (apply_default_skips and _default_skip_reason(item))]
+    config.option.ansys_version = _resolve_ansys_version(config, selected)
+    config.stash[_RESOLVED_VERSION] = config.option.ansys_version
+    ansys_version = int(config.option.ansys_version)
 
     for item in items:
         reasons = (
@@ -178,6 +308,13 @@ def pytest_collection_modifyitems(config, items):
         reason = next((r for r in reasons if r), None)
         if reason:
             item.add_marker(pytest.mark.skip(reason=reason))
+
+
+def pytest_terminal_summary(terminalreporter, config):
+    """Show the Mechanical version the run used."""
+    version = config.stash.get(_RESOLVED_VERSION, None)
+    if version is not None:
+        terminalreporter.write_line(f"Ansys Mechanical version: {version}")
 
 
 @pytest.fixture()
@@ -586,13 +723,16 @@ def mechanical_pool():
 
 def pytest_addoption(parser):
     """Add command line options for pytest."""
-    mechanical_path = atp.get_mechanical_path(False)
-
-    if mechanical_path is None:
-        parser.addoption("--ansys-version", default="251")
-    else:
-        mechanical_version = atp.version_from_path("mechanical", mechanical_path)
-        parser.addoption("--ansys-version", default=str(mechanical_version))
+    parser.addoption(
+        "--ansys-version",
+        default=None,
+        help=(
+            "Mechanical version the tests target. When omitted: the installed version "
+            "if the selected tests start Mechanical, otherwise the latest supported "
+            f"version ({DEFAULT_ANSYS_VERSION}). Tests that start Mechanical need this "
+            "version to be installed."
+        ),
+    )
 
     # parser.addoption("--debugging", action="store_true")
     parser.addoption(

@@ -117,16 +117,13 @@ def test_normal_appdata(pytestconfig, run_subprocess, rootdir):
 
 
 @pytest.fixture
-def fake_home(monkeypatch, tmp_path):
-    """Point the user home at ``tmp_path`` with a minimal Ansys profile in it.
+def fake_home():
+    """Return the temporary user home with a minimal Ansys profile in it.
 
-    ``UniqueUserProfile`` creates profiles under ``~/PyMechanical-AppData`` and
-    copies the user's Ansys folders into them; without this fixture the tests
-    write into, and copy from, the real home folder.
+    The home is already a temporary folder (see ``isolate_from_host``), so
+    ``UniqueUserProfile`` neither writes to nor copies from the real one.
     """
-    home = tmp_path / "home"
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("USERPROFILE", str(home))
+    home = Path.home()
     profile_folder = (
         Path("AppData") / "Local" / "Ansys"
         if "win" in sys.platform
