@@ -459,7 +459,6 @@ def test_change_default_mechanical_path():
         assert version_new == version
 
 
-@pytest.mark.remote_session_launch
 def test_version_from_path():
     """Test for getting version from path."""
     windows_path = "C:\\Program Files\\ANSYS Inc\\v251\\aisol\\bin\\winx64\\AnsysWBU.exe"
@@ -476,7 +475,6 @@ def test_version_from_path():
         ansys.tools.common.path.version_from_path("mechanical", path)
 
 
-@pytest.mark.remote_session_launch
 def test_valid_port():
     """Test for valid port."""
     # no error thrown when everything is ok.
@@ -489,44 +487,42 @@ def test_valid_port():
         pymechanical.mechanical.check_valid_port(100, 1000, 60000)
 
 
-@pytest.mark.remote_session_launch
-def test_server_log_level():
+@pytest.mark.parametrize(
+    "level, expected",
+    [("DEBUG", 1), ("INFO", 2), ("WARNING", 3), ("WARN", 3), ("ERROR", 4), ("CRITICAL", 5)],
+)
+def test_server_log_level(level, expected):
     """Test for server log level conversion."""
-    server_log_level = pymechanical.mechanical.Mechanical.convert_to_server_log_level("DEBUG")
-    assert 1 == server_log_level
+    assert pymechanical.mechanical.Mechanical.convert_to_server_log_level(level) == expected
 
-    server_log_level = pymechanical.mechanical.Mechanical.convert_to_server_log_level("INFO")
-    assert 2 == server_log_level
 
-    server_log_level = pymechanical.mechanical.Mechanical.convert_to_server_log_level("WARNING")
-    assert 3 == server_log_level
-
-    server_log_level = pymechanical.mechanical.Mechanical.convert_to_server_log_level("ERROR")
-    assert 4 == server_log_level
-
-    server_log_level = pymechanical.mechanical.Mechanical.convert_to_server_log_level("CRITICAL")
-    assert 5 == server_log_level
-
+def test_server_log_level_rejects_unknown_level():
+    """Test that an unknown log level is rejected."""
     with pytest.raises(ValueError):
         pymechanical.mechanical.Mechanical.convert_to_server_log_level("NON_EXITING_LEVEL")
 
 
-@pytest.mark.remote_session_launch
-def test_launch_mechanical_non_existent_path():
+def test_launch_mechanical_non_existent_path(tmp_path):
     """Test for launching Mechanical with a non-existent path."""
+    exec_file = tmp_path / ("AnsysWBU.exe" if misc.is_windows() else ".workbench")
+
+    # start_instance=True: otherwise PYMECHANICAL_START_INSTANCE=false makes
+    # launch_mechanical try to connect to a server before it checks exec_file.
+    with pytest.raises(FileNotFoundError):
+        pymechanical.launch_mechanical(exec_file=str(exec_file), start_instance=True)
+
+
+def test_launch_grpc_not_supported_version():
+    """Test for launching grpc with not supported version."""
     cwd = Path.cwd()
 
     if misc.is_windows():
-        exec_file = cwd / "test" / "AnsysWBU.exe"
+        exec_file = cwd / "ANSYS Inc" / "v230" / "aisol" / "bin" / "winx64" / "AnsysWBU.exe"
     else:
-        exec_file = cwd / "test" / ".workbench"
+        exec_file = cwd / "ansys_inc" / "v230" / "aisol" / ".workbench"
 
-    with pytest.raises(FileNotFoundError):
-        pymechanical.launch_mechanical(exec_file=str(exec_file))
-
-
-@pytest.mark.remote_session_launch
-def test_launch_grpc_not_supported_version():
+    with pytest.raises(errors.VersionError):
+        pymechanical.mechanical.launch_grpc(exec_file=str(exec_file))
     """Test for launching grpc with not supported version."""
     cwd = Path.cwd()
 

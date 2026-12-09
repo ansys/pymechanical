@@ -22,7 +22,6 @@
 
 """Miscellaneous embedding tests."""
 
-import logging
 import os
 from pathlib import Path
 import shutil
@@ -35,7 +34,6 @@ import pytest
 from ansys.mechanical.core.embedding.app import _normalize_file_path, is_initialized
 from ansys.mechanical.core.embedding.cleanup_gui import cleanup_gui
 from ansys.mechanical.core.embedding.initializer import SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS
-from ansys.mechanical.core.embedding.logger import Logger
 from ansys.mechanical.core.embedding.ui import _launch_ui
 import ansys.mechanical.core.embedding.utils as utils
 
@@ -91,15 +89,10 @@ def test_app_save_open(embedded_app, tmp_path: Path):
     embedded_app.new()
 
 
-@pytest.mark.embedding
-def test_normalize_file_path_returns_absolute_path(tmp_path):
+def test_normalize_file_path_returns_absolute_path(monkeypatch, tmp_path):
     """Test filename-only paths are normalized to absolute paths."""
-    original_cwd = Path.cwd()
-    try:
-        os.chdir(tmp_path)
-        normalized = _normalize_file_path("filename_only_test.mechdat")
-    finally:
-        os.chdir(original_cwd)
+    monkeypatch.chdir(tmp_path)
+    normalized = _normalize_file_path("filename_only_test.mechdat")
 
     assert Path(normalized).is_absolute()
     assert Path(normalized) == tmp_path / "filename_only_test.mechdat"
@@ -366,55 +359,67 @@ def test_app_execute_script(embedded_app):
         embedded_app.execute_script("import test")
 
 
-@pytest.mark.embedding
-def test_launch_ui(embedded_app, tmp_path: Path):
-    """Test the _launch_ui function with a mock launcher."""
+class _RecordingLauncher:
+    """Launcher that records the order in which ``_launch_ui`` calls it."""
 
-    class MockLauncher:
-        """Mock Launcher to test launch_gui functionality."""
+    def __init__(self, process=""):
+        self.ops = []
+        self._process = process
 
-        def __init__(self):
-            """Initialize the MockLauncher class."""
-            self.ops = []
+    def save_original(self, app):
+        self.ops.append("save_original")
 
-        def save_original(self, app):
-            """Save the active mechdb file."""
-            self.ops.append("save")
+    def save_temp_copy(self, app):
+        self.ops.append("save_temp_copy")
+        return "original.mechdb", "temp.mechdb"
 
-        def save_temp_copy(self, app):
-            """Save a new mechdb file with a temporary name."""
-            self.ops.append("get_saved_session")
-            self.ops.append("get_name_temp_file")
-            self.ops.append("save_as")
+    def open_original(self, app, mechdb_file):
+        self.ops.append(("open_original", mechdb_file))
 
-            return "", ""
+    def graphically_launch_temp(self, app, temp_file):
+        self.ops.append(("graphically_launch_temp", temp_file))
+        return self._process
 
-        def open_original(self, app, mechdb_file):
-            """Open the original mechdb file from save_original()."""
-            self.ops.append("open_orig_mechdb")
 
-        def graphically_launch_temp(self, app, temp_file):
-            """Launch the GUI for the mechdb file with a temporary name from save_temp_copy()."""
-            self.ops.append("launch_temp_mechdb")
+class _FakeApp:
+    """Stand-in for ``App`` with only what ``ui.py`` uses."""
 
-            return []
+    # Any version works: ``ui.py`` only forwards it as ``--revision``. Use the
+    # latest supported one so it tracks new releases automatically.
+    version = max(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS)
 
-    m = MockLauncher()
+    def __init__(self, saved=True):
+        self._saved = saved
 
-    with pytest.raises(Exception):
-        _launch_ui(embedded_app, m)
+    def save(self):
+        if not self._saved:
+            raise Exception("project has no file name")
 
-    mechdb_path = tmp_path / "test.mechdb"
-    embedded_app.save(str(mechdb_path))
-    _launch_ui(embedded_app, False, m)
-    embedded_app.close()
 
-    assert m.ops[0] == "save"
-    assert m.ops[1] == "get_saved_session"
-    assert m.ops[2] == "get_name_temp_file"
-    assert m.ops[3] == "save_as"
-    assert m.ops[4] == "open_orig_mechdb"
-    assert m.ops[5] == "launch_temp_mechdb"
+def test_launch_ui_requires_saved_app():
+    """Test that ``_launch_ui`` refuses to run before the app has been saved."""
+    launcher = _RecordingLauncher()
+
+    with pytest.raises(RuntimeError, match="must have already been saved"):
+        _launch_ui(_FakeApp(saved=False), False, launcher)
+    assert launcher.ops == []
+
+
+def test_launch_ui_call_order(capsys):
+    """Test that ``_launch_ui`` saves, copies, reopens, then launches the temporary copy."""
+    launcher = _RecordingLauncher(process="ansys-mechanical --project-file temp.mechdb")
+
+    _launch_ui(_FakeApp(), False, launcher)
+
+    assert launcher.ops == [
+        "save_original",
+        "save_temp_copy",
+        ("open_original", "original.mechdb"),
+        ("graphically_launch_temp", "temp.mechdb"),
+    ]
+    out = capsys.readouterr().out
+    assert "ansys-mechanical --project-file temp.mechdb" in out
+    assert "Opened a new mechanical session based on original.mechdb named temp.mechdb" in out
 
 
 @pytest.mark.embedding
@@ -461,61 +466,62 @@ def test_launch_gui_exception(embedded_app):
     embedded_app.close()
 
 
-@pytest.mark.embedding
-def test_launch_gui_no_exe(embedded_app, monkeypatch, tmp_path: Path, capfd):
-    """Test executable is retrieved directly when ansys-mechanical can't find path."""
-    mechdb_path = tmp_path / "test.mechdb"
-    embedded_app.save(str(mechdb_path))
+def test_launch_gui_no_exe(monkeypatch, tmp_path):
+    """Test the executable is looked up directly when ``ansys-mechanical`` can't be started."""
+    from ansys.mechanical.core.embedding import ui
 
-    def mock_popen(args=[]):
-        raise Exception("Could not find Mechanical executable")
+    exe = tmp_path / "AnsysWBU.exe"
+    calls = []
 
-    monkeypatch.setattr(
-        "ansys.mechanical.core.embedding.ui.Popen",
-        mock_popen,
-    )
+    def fake_popen(args):
+        calls.append(args)
+        if len(calls) == 1:
+            raise FileNotFoundError("ansys-mechanical")
+        return "process"
 
-    with pytest.raises(Exception):
-        embedded_app.launch_gui()
+    class FakeInstallation:
+        executable = exe
 
-        out, err = capfd.readouterr()
-        assert "Could not find Mechanical executable" in err
-        assert Logger.can_log_message(logging.INFO) is True
-        assert Logger.can_log_message(logging.WARNING) is True
+    warnings = []
+    monkeypatch.setattr(ui, "Popen", fake_popen)
+    monkeypatch.setattr(ui._installation, "for_version", lambda version: FakeInstallation)
+    # The embedding logger only works once Mechanical is initialized.
+    monkeypatch.setattr(ui.Logger, "warning", warnings.append)
+    monkeypatch.setattr(ui.Logger, "info", lambda msg: None)
 
-    embedded_app.close()
+    process = ui.UILauncher(readonly=True).graphically_launch_temp(_FakeApp(), "temp.mechdb")
+
+    assert process == "process"
+    assert "Failed to launch Mechanical GUI" in warnings[0]
+    assert calls[0][0] == "ansys-mechanical"
+    assert calls[1] == [
+        str(exe),
+        "--project-file",
+        "temp.mechdb",
+        "--graphical",
+        "--revision",
+        str(_FakeApp.version),
+        "--readonly",
+    ]
 
 
-@pytest.mark.embedding_scripts
-def test_tempfile_cleanup(tmp_path: Path):
-    """Test cleanup function to remove the temporary mechdb file and folder."""
-    assert tmp_path.is_dir()
+def test_tempfile_cleanup(monkeypatch, tmp_path):
+    """Test cleanup waits for the GUI process, then removes the temporary mechdb and folder."""
+    from ansys.mechanical.core.embedding import cleanup_gui as cleanup_gui_module
+
     temp_file = tmp_path / "tempfiletest.mechdb"
     temp_folder = tmp_path / "tempfiletest_Mech_Files"
-
     temp_file.touch()
     temp_folder.mkdir()
 
-    assert temp_file.exists()
-    assert temp_folder.exists()
+    # The GUI process is alive for two polls, then exits.
+    alive = iter([True, True, False])
+    monkeypatch.setattr(cleanup_gui_module.psutil, "pid_exists", lambda pid: next(alive))
+    monkeypatch.setattr(cleanup_gui_module.time, "sleep", lambda seconds: None)
 
-    if os.name == "nt":
-        process = subprocess.Popen(
-            ["ping", "127.0.0.1", "-n", "2"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            shell=True,
-        )
-    else:
-        process = subprocess.Popen(
-            ["sleep", "3"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-        )
+    cleanup_gui(1234, temp_file)
 
-    pid = process.pid
-    assert process.wait() == 0
-
-    cleanup_gui(pid, temp_file)
-
+    assert next(alive, "exhausted") == "exhausted"
     assert not temp_file.exists()
     assert not temp_folder.exists()
 
@@ -593,7 +599,7 @@ def test_app_initialized(embedded_app):
     assert is_initialized()
 
 
-@pytest.mark.embedding
+@pytest.mark.embedding_scripts
 def test_app_not_initialized(run_subprocess, pytestconfig, rootdir):
     """Test the app is not initialized."""
     version = pytestconfig.getoption("ansys_version")
@@ -613,7 +619,7 @@ def test_app_not_initialized(run_subprocess, pytestconfig, rootdir):
     assert "The app is not initialized" in stdout
 
 
-@pytest.mark.embedding
+@pytest.mark.embedding_scripts
 def test_app_start_readonly(run_subprocess, pytestconfig, rootdir, printer):
     """Test the app is started in read-only mode."""
     version = pytestconfig.getoption("ansys_version")
@@ -636,7 +642,7 @@ def test_app_start_readonly(run_subprocess, pytestconfig, rootdir, printer):
 
 
 @pytest.mark.minimum_version(261)
-@pytest.mark.embedding
+@pytest.mark.embedding_scripts
 def test_app_start_license(run_subprocess, pytestconfig, rootdir, printer):
     """Test that the app is started with a specific license."""
     version = pytestconfig.getoption("ansys_version")
@@ -657,7 +663,7 @@ def test_app_start_license(run_subprocess, pytestconfig, rootdir, printer):
 
 
 @pytest.mark.minimum_version(261)
-@pytest.mark.embedding
+@pytest.mark.embedding_scripts
 def test_app_feature_flags(run_subprocess, pytestconfig, rootdir, printer):
     """Test app feature flags.
 
@@ -690,3 +696,48 @@ def test_app_feature_flags(run_subprocess, pytestconfig, rootdir, printer):
     stdout = stdout.decode()
     assert "ThermalShells is enabled" not in stdout
     assert "MultistageHarmonic is enabled" not in stdout
+
+
+@pytest.mark.parametrize(
+    "readonly, feature_flags, start_license, expected",
+    [
+        (False, [], None, ""),
+        (True, [], None, " -readonly"),
+        (False, ["ThermalShells"], None, " -featureflags Mechanical.ThermalShells"),
+        (
+            False,
+            ["ThermalShells", "MultistageHarmonic"],
+            None,
+            " -featureflags Mechanical.ThermalShells;Mechanical.MultistageHarmonic",
+        ),
+        (False, [], "meba", " -p meba"),
+    ],
+)
+def test_additional_args(readonly, feature_flags, start_license, expected):
+    """Test the startup arguments built for 2026 R1 and later."""
+    from ansys.mechanical.core.embedding.app import _additional_args
+
+    assert _additional_args(readonly, feature_flags, start_license, 261) == expected
+
+
+def test_additional_args_warns_when_license_given_with_readonly(monkeypatch):
+    """Test that start_license is still passed, with a warning, when readonly is set."""
+    from ansys.mechanical.core.embedding import app
+
+    warnings = []
+    monkeypatch.setattr(app.LOG, "warning", warnings.append)
+
+    assert app._additional_args(True, [], "meba", 261) == " -readonly -p meba"
+    assert any("start_license argument is ignored" in w for w in warnings)
+
+
+@pytest.mark.parametrize("version", [242, 251, 252])
+def test_additional_args_ignored_before_2026_r1(monkeypatch, version):
+    """Test that startup arguments are dropped, with a warning, before 2026 R1."""
+    from ansys.mechanical.core.embedding import app
+
+    warnings = []
+    monkeypatch.setattr(app.LOG, "warning", warnings.append)
+
+    assert app._additional_args(True, ["ThermalShells"], "meba", version) == ""
+    assert any("only supported with version 2026R1 and later" in w for w in warnings)

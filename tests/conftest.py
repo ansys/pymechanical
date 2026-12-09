@@ -114,60 +114,70 @@ def pytest_report_header(config):
     return "\n".join(text)
 
 
+# Markers for tests that need something beyond a plain Python environment
+# (a Mechanical installation, a running Mechanical server, or a fresh virtual
+# environment). A plain ``pytest`` run skips these, so it only runs tests that
+# work without Mechanical. Select them explicitly with ``-m`` or ``-k``.
+HEAVY_MARKERS = (
+    "embedding",
+    "embedding_scripts",
+    "python_env",
+    "remote_session_launch",
+    "remote_session_connect",
+)
+
+
+def _default_skip_reason(item):
+    """Return a skip reason if ``item`` needs a marker that was not selected."""
+    for name in HEAVY_MARKERS:
+        if item.get_closest_marker(name):
+            return f"{name} not selected for pytest run (`pytest -m {name}`). Skip by default"
+    return None
+
+
+def _version_skip_reason(item, ansys_version: int):
+    """Return a skip reason if ``item`` is not valid for ``ansys_version``."""
+    minimum = item.get_closest_marker("minimum_version")
+    if minimum is not None and ansys_version < minimum.args[0]:
+        return f"Requires ansys-version greater than or equal to {minimum.args[0]}."
+
+    # For example, @pytest.mark.version_range(241, 251)
+    version_range = item.get_closest_marker("version_range")
+    if version_range is not None:
+        low, high = version_range.args
+        if not low <= ansys_version <= high:
+            return f"Requires ansys-version in the range {low} to {high}."
+    return None
+
+
+def _platform_skip_reason(item):
+    """Return a skip reason if ``item`` cannot run on this platform."""
+    if item.get_closest_marker("windows_only") and sys.platform != "win32":
+        return "Test requires Windows platform."
+    if item.get_closest_marker("linux_only") and not sys.platform.startswith("linux"):
+        return "Test requires Linux platform."
+    return None
+
+
 def pytest_collection_modifyitems(config, items):
-    """Modify the collected test items."""
-    keywordexpr = config.option.keyword
-    markexpr = config.option.markexpr
-    apply_default_skips = not (keywordexpr or markexpr)
+    """Skip tests whose requirements are not met by this pytest run.
+
+    Markers are matched with ``get_closest_marker``, not ``item.keywords``.
+    ``item.keywords`` also holds the names of the folders a test lives in, so a
+    keyword check for ``embedding`` matches every test under ``tests/embedding``.
+    """
+    apply_default_skips = not (config.option.keyword or config.option.markexpr)
+    ansys_version = int(config.getoption("--ansys-version"))
 
     for item in items:
-        # skip embedding tests unless the mark is specified via -k or -m
-        if apply_default_skips:
-            if "embedding" in item.keywords or "embedding_scripts" in item.keywords:
-                skip_embedding = pytest.mark.skip(
-                    reason="""embedding not selected for pytest run
-        (`pytest -m embedding` or `pytest -m embedding_scripts`).  Skip by default"""
-                )
-                item.add_marker(skip_embedding)
-
-        # Skip tests that are less than the minimum version
-        if "minimum_version" in item.keywords:
-            revn = [mark.args[0] for mark in item.iter_markers(name="minimum_version")]
-            if int(config.getoption("--ansys-version")) < revn[0]:
-                skip_versions = pytest.mark.skip(
-                    reason=f"Requires ansys-version greater than or equal to {revn[0]}."
-                )
-                item.add_marker(skip_versions)
-
-        # Skip tests that are outside of the provided version range. For example,
-        # @pytest.mark.version_range(241,251)
-        if "version_range" in item.keywords:
-            revns = [mark.args for mark in item.iter_markers(name="version_range")][0]
-            ansys_version = int(config.getoption("--ansys-version"))
-
-            if (ansys_version < revns[0]) or (ansys_version > revns[1]):
-                skip_versions = pytest.mark.skip(
-                    reason=f"Requires ansys-version in the range {revns[0]} to {revns[1]}."
-                )
-                item.add_marker(skip_versions)
-
-        # Skip on platforms other than Windows
-        if "windows_only" in item.keywords and sys.platform != "win32":
-            skip_except_windows = pytest.mark.skip(reason="Test requires Windows platform.")
-            item.add_marker(skip_except_windows)
-
-        # Skip on platforms other than Linux
-        if "linux_only" in item.keywords and "lin" not in sys.platform:
-            skip_except_linux = pytest.mark.skip(reason="Test requires Linux platform.")
-            item.add_marker(skip_except_linux)
-
-        # Skip python_env tests unless the mark is specified via -k or -m
-        if apply_default_skips and "python_env" in item.keywords:
-            skip_python_env = pytest.mark.skip(
-                reason="python_env not selected for pytest run"
-                " (`pytest -m python_env`). Skip by default"
-            )
-            item.add_marker(skip_python_env)
+        reasons = (
+            _default_skip_reason(item) if apply_default_skips else None,
+            _version_skip_reason(item, ansys_version),
+            _platform_skip_reason(item),
+        )
+        reason = next((r for r in reasons if r), None)
+        if reason:
+            item.add_marker(pytest.mark.skip(reason=reason))
 
 
 @pytest.fixture()
