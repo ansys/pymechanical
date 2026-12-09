@@ -205,10 +205,25 @@ PyMechanical adds the following custom command-line options to ``pytest``:
 ``--ansys-version``
 ~~~~~~~~~~~~~~~~~~~
 
-Specify the Ansys Mechanical version to use for testing. When omitted, the version is
-detected automatically from the installed Mechanical path::
+Specify the Ansys Mechanical version to use for testing. When omitted:
+
+- If the selected tests start Mechanical (``embedding``, ``embedding_scripts``, or
+  ``remote_session_launch``), the installed version is used. This is the version
+  PyMechanical finds by default: ``AWP_ROOT*`` variables, or a path saved with
+  ``ansys-tools-path``.
+- Otherwise, the latest supported version is used.
+
+To start another installed version, pass it::
 
     pytest -m embedding --ansys-version={mechanical_version}
+
+If the selected tests start Mechanical and the version isn't installed, the run stops
+before any test runs and lists the installed versions.
+
+Tests without one of the markers that need Mechanical always run as if Mechanical were
+not installed. ``AWP_ROOT*`` variables, a saved ``ansys-tools-path`` location, and the
+user profile folders are hidden from them. A test that looks up an installation uses
+the ``fake_mechanical_install`` fixture to create one in a temporary folder.
 
 ``--addin-configuration``
 ~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -506,30 +506,18 @@ def test_launch_mechanical_non_existent_path(tmp_path):
     """Test for launching Mechanical with a non-existent path."""
     exec_file = tmp_path / ("AnsysWBU.exe" if misc.is_windows() else ".workbench")
 
-    # start_instance=True: otherwise PYMECHANICAL_START_INSTANCE=false makes
-    # launch_mechanical try to connect to a server before it checks exec_file.
+    # PYMECHANICAL_START_INSTANCE is removed for this test (see ``isolate_from_host``),
+    # so launch_mechanical checks exec_file instead of connecting to a server.
     with pytest.raises(FileNotFoundError):
-        pymechanical.launch_mechanical(exec_file=str(exec_file), start_instance=True)
+        pymechanical.launch_mechanical(exec_file=str(exec_file))
 
 
-def test_launch_grpc_not_supported_version():
+def test_launch_grpc_not_supported_version(tmp_path):
     """Test for launching grpc with not supported version."""
-    cwd = Path.cwd()
-
     if misc.is_windows():
-        exec_file = cwd / "ANSYS Inc" / "v230" / "aisol" / "bin" / "winx64" / "AnsysWBU.exe"
+        exec_file = tmp_path / "ANSYS Inc" / "v230" / "aisol" / "bin" / "winx64" / "AnsysWBU.exe"
     else:
-        exec_file = cwd / "ansys_inc" / "v230" / "aisol" / ".workbench"
-
-    with pytest.raises(errors.VersionError):
-        pymechanical.mechanical.launch_grpc(exec_file=str(exec_file))
-    """Test for launching grpc with not supported version."""
-    cwd = Path.cwd()
-
-    if misc.is_windows():
-        exec_file = cwd / "ANSYS Inc" / "v230" / "aisol" / "bin" / "winx64" / "AnsysWBU.exe"
-    else:
-        exec_file = cwd / "ansys_inc" / "v230" / "aisol" / ".workbench"
+        exec_file = tmp_path / "ansys_inc" / "v230" / "aisol" / ".workbench"
 
     with pytest.raises(errors.VersionError):
         pymechanical.mechanical.launch_grpc(exec_file=str(exec_file))

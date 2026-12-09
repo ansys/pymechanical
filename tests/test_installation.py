@@ -22,7 +22,6 @@
 
 """Tests for resolving the Mechanical installation."""
 
-import os
 from pathlib import Path
 
 import ansys.tools.common.path as atp
@@ -32,11 +31,6 @@ import pytest
 from ansys.mechanical.core import _installation
 from ansys.mechanical.core.embedding.find_mechanical import cli as find_mechanical_cli
 from ansys.mechanical.core.misc import get_mechanical_bin, has_grpc_service_pack
-
-
-def _clear_awp_roots(monkeypatch):
-    for key in [key for key in os.environ if key.startswith("AWP_ROOT")]:
-        monkeypatch.delenv(key)
 
 
 def test_find_prefers_requested_awp_root_without_version_folder():
@@ -60,7 +54,6 @@ def test_find_uses_aisol_parent_as_locator_root_without_version_folder():
 @pytest.mark.windows_only
 def test_find_mechanical_cli_prints_executable_folder_for_located_install(monkeypatch):
     """Test that find-mechanical prints the executable folder when ansys-tools-path finds it."""
-    _clear_awp_roots(monkeypatch)
     exe = r"C:\Program Files\ANSYS Inc\v261\aisol\bin\winx64\AnsysWBU.exe"
     monkeypatch.setattr(atp, "get_mechanical_path", lambda allow_input, version: exe)
 
@@ -71,9 +64,8 @@ def test_find_mechanical_cli_prints_executable_folder_for_located_install(monkey
 
 def test_find_mechanical_cli_reports_awp_roots_without_version_folder(monkeypatch):
     """Test that find-mechanical doesn't claim AWP_ROOT variables are missing when they're set."""
-    _clear_awp_roots(monkeypatch)
+    # No installation is found (see ``isolate_from_host``), apart from this variable.
     monkeypatch.setenv("AWP_ROOTDV", "/ansys_inc/dev")
-    monkeypatch.setattr(atp, "get_mechanical_path", lambda allow_input, version: None)
 
     result = CliRunner().invoke(find_mechanical_cli, [])
 

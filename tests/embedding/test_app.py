@@ -466,11 +466,11 @@ def test_launch_gui_exception(embedded_app):
     embedded_app.close()
 
 
-def test_launch_gui_no_exe(monkeypatch, tmp_path):
+def test_launch_gui_no_exe(monkeypatch, fake_mechanical_install):
     """Test the executable is looked up directly when ``ansys-mechanical`` can't be started."""
     from ansys.mechanical.core.embedding import ui
 
-    exe = tmp_path / "AnsysWBU.exe"
+    exe = fake_mechanical_install(_FakeApp.version).executable
     calls = []
 
     def fake_popen(args):
@@ -479,12 +479,8 @@ def test_launch_gui_no_exe(monkeypatch, tmp_path):
             raise FileNotFoundError("ansys-mechanical")
         return "process"
 
-    class FakeInstallation:
-        executable = exe
-
     warnings = []
     monkeypatch.setattr(ui, "Popen", fake_popen)
-    monkeypatch.setattr(ui._installation, "for_version", lambda version: FakeInstallation)
     # The embedding logger only works once Mechanical is initialized.
     monkeypatch.setattr(ui.Logger, "warning", warnings.append)
     monkeypatch.setattr(ui.Logger, "info", lambda msg: None)
@@ -527,9 +523,10 @@ def test_tempfile_cleanup(monkeypatch, tmp_path):
 
 
 @pytest.mark.embedding_scripts
-def test_attribute_error(tmp_path: Path, pytestconfig, rootdir):
+def test_attribute_error(tmp_path: Path, pytestconfig, rootdir, monkeypatch):
     """Test that a local Ansys folder causes an assembly resolution error."""
-    os.chdir(tmp_path)
+    # monkeypatch restores the working directory even if the test fails.
+    monkeypatch.chdir(tmp_path)
 
     version = pytestconfig.getoption("ansys_version")
 
@@ -548,8 +545,6 @@ def test_attribute_error(tmp_path: Path, pytestconfig, rootdir):
     ).communicate()
 
     assert "Unable to resolve Mechanical assemblies." in stderr.decode()
-
-    os.chdir(rootdir)
 
 
 @pytest.mark.embedding

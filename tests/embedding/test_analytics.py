@@ -38,7 +38,8 @@ def test_analytics(rootdir, run_subprocess, pytestconfig, tmp_path: pytest.TempP
     embedded_py = Path(rootdir) / "tests" / "scripts" / "run_analytics.py"
 
     analytics_env = os.environ.copy()
-    if version == 252:
+    # The option is a string; comparing it with the integer 252 was never true.
+    if int(version) == 252:
         analytics_env["ANS_ENABLE_DATA_ANALYTICS"] = "1"
     analytics_env["ANS_DATA_ANALYTICS_DUMP_FOLDER"] = str(tmp_path)
 

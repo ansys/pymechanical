@@ -20,7 +20,13 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-"""Tests for CLI gRPC transport mode functionality."""
+"""Tests for CLI gRPC transport mode functionality.
+
+Advanced gRPC options depend on the service pack of the installed Mechanical
+(see ``has_grpc_service_pack``). These tests run with no Mechanical installed
+(see ``isolate_from_host`` in ``conftest.py``), so 2025 R2 (252) and older have no
+service pack unless a test installs one with ``fake_mechanical_install``.
+"""
 
 import pytest
 
@@ -73,7 +79,7 @@ class TestCLITransportMode:
         with pytest.raises(Exception) as exc_info:
             _cli_impl(
                 exe="AnsysWBU.exe",
-                version=252,  # No SP04
+                version=252,  # Not installed, so no service pack
                 port=10000,
                 transport_mode="wnua",
             )
@@ -84,7 +90,7 @@ class TestCLITransportMode:
         with pytest.raises(Exception) as exc_info:
             _cli_impl(
                 exe="AnsysWBU.exe",
-                version=252,  # No SP04
+                version=252,  # Not installed, so no service pack
                 port=10000,
                 transport_mode="mtls",
                 certs_dir="/path/to/certs",
@@ -205,7 +211,7 @@ class TestCLITransportMode:
         """Test legacy version automatically uses insecure mode with warning."""
         args, _ = _cli_impl(
             exe="AnsysWBU.exe",
-            version=252,  # No SP04
+            version=252,  # Not installed, so no service pack
             port=10000,
             # No transport_mode specified
         )
@@ -226,13 +232,9 @@ class TestCLITransportMode:
         assert "Warning" in captured.out
         assert "insecure" in captured.out.lower()
 
+    @pytest.mark.windows_only
     def test_cli_sp04_version_default_wnua_windows(self, disable_cli):
         """Test SP04+ version defaults to WNUA on Windows."""
-        import os
-
-        if os.name != "nt":
-            pytest.skip("This test is for Windows only")
-
         args, _ = _cli_impl(
             exe="AnsysWBU.exe",
             version=261,
@@ -273,15 +275,50 @@ class TestCLITransportMode:
         assert str(certs_dir) in args
 
     def test_cli_legacy_mode_only_port(self, disable_cli):
-        """Test legacy version uses --port instead of -grpc."""
+        """Test a version without gRPC security options gets only the port."""
         args, _ = _cli_impl(
             exe="AnsysWBU.exe",
-            version=241,  # Early version, might not have SP04
+            version=241,  # 2024 R1 has no gRPC security options
             port=10000,
             transport_mode="insecure",
         )
-        # Check that basic port argument is used
-        assert "10000" in args
+        assert args[args.index("-grpc") + 1] == "10000"
+        assert "--transport-mode" not in args
+        assert "--grpc-host" not in args
+
+    @pytest.mark.parametrize(
+        "version, service_pack, supported",
+        [(252, 2, False), (252, 3, True), (251, 3, False), (251, 4, True), (242, 5, True)],
+    )
+    def test_cli_service_pack_enables_transport_mode(
+        self, disable_cli, fake_mechanical_install, version, service_pack, supported
+    ):
+        """Test the installed service pack decides whether --transport-mode is passed."""
+        fake_mechanical_install(version, service_pack=service_pack)
+
+        args, _ = _cli_impl(
+            exe="AnsysWBU.exe", version=version, port=10000, transport_mode="insecure"
+        )
+
+        assert ("--transport-mode" in args) is supported
+
+    def test_cli_service_pack_allows_mtls(self, disable_cli, fake_mechanical_install, tmp_path):
+        """Test mTLS is accepted for 2025 R2 once its required service pack is installed."""
+        fake_mechanical_install(252, service_pack=3)
+        certs_dir = tmp_path / "certs"
+        certs_dir.mkdir()
+        for name in ("server.cert", "server.key", "ca.cert"):
+            (certs_dir / name).touch()
+
+        args, _ = _cli_impl(
+            exe="AnsysWBU.exe",
+            version=252,
+            port=10000,
+            transport_mode="mtls",
+            certs_dir=str(certs_dir),
+        )
+
+        assert args[args.index("--transport-mode") + 1] == "mtls"
 
 
 @pytest.mark.cli
@@ -343,13 +380,9 @@ class TestCLITransportModeEdgeCases:
         assert "wnua" in args or "WNUA" in args
         assert "--certs-dir" not in args
 
+    @pytest.mark.windows_only
     def test_cli_default_transport_mode_windows(self, disable_cli):
         """Test default transport mode on Windows with SP04+ is WNUA."""
-        import sys
-
-        if sys.platform != "win32":
-            pytest.skip("Test only applicable on Windows")
-
         args, _ = _cli_impl(
             exe="AnsysWBU.exe",
             version=261,
@@ -387,6 +420,7 @@ class TestCLITransportModeEdgeCases:
 
     def test_cli_legacy_explicit_insecure(self, disable_cli):
         """Test explicitly passing insecure mode to legacy version."""
+        # 252 is not installed, so it has no service pack.
         args, _ = _cli_impl(exe="AnsysWBU.exe", version=252, port=10000, transport_mode="insecure")
         # For legacy versions, insecure is accepted but not added to command line
         assert "--transport-mode" not in args

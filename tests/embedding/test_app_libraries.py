@@ -67,24 +67,18 @@ def test_app_library_rejects_invalid_input(value):
         add_mechanical_python_libraries(value)
 
 
-def test_app_library_from_version_adds_act_libraries_dir(monkeypatch, tmp_path):
+def test_app_library_from_version_adds_act_libraries_dir(monkeypatch, fake_mechanical_install):
     """Test that a version is resolved to its installation's ACT libraries folder."""
-
-    class FakeInstallation:
-        act_libraries_dir = tmp_path / "Addins" / "ACT" / "libraries" / "Mechanical"
-
+    installation = fake_mechanical_install(261)
     monkeypatch.setattr(sys, "path", list(sys.path))
-    monkeypatch.setattr(_installation, "find", lambda version, prefer_locator: FakeInstallation)
 
     with pytest.warns(DeprecationWarning, match="deprecated"):
         add_mechanical_python_libraries(261)
 
-    assert sys.path[-1] == str(FakeInstallation.act_libraries_dir)
+    assert sys.path[-1] == str(installation.act_libraries_dir)
 
 
-def test_app_library_from_version_raises_when_not_installed(monkeypatch):
+def test_app_library_from_version_raises_when_not_installed():
     """Test that a version with no installation raises ``FileNotFoundError``."""
-    monkeypatch.setattr(_installation, "find", lambda version, prefer_locator: None)
-
     with pytest.warns(DeprecationWarning), pytest.raises(FileNotFoundError, match="261"):
         add_mechanical_python_libraries(261)
