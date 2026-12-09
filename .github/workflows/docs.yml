@@ -16,8 +16,34 @@ env:
 permissions: {}
 
 jobs:
+  cheatsheet:
+    # Quick docs build on a standard runner, only to render the cheat sheet.
+    # ansys/actions handles Quarto and TinyTeX, so the Mechanical container
+    # doesn't need them. Examples and the API reference are built in doc-build.
+    name: Cheat sheet
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Build documentation without examples or API reference
+        uses: ansys/actions/doc-build@06390ed64756cfc992121a6d6626a811e352c0e9 # v11.2.1
+        env:
+          BUILD_EXAMPLES: false
+          BUILD_API: false
+        with:
+          python-version: ${{ vars.MAIN_PYTHON_VERSION }}
+          needs-quarto: true
+          # Pages that link to examples or the API produce warnings here,
+          # so don't fail on warnings. doc-build does the full, checked build.
+          sphinxopts: "-j auto"
+          check-links: false
+          build-pdf: false
+          uploaded-artifact-name-prefix: cheatsheet-docs
+
   doc-build:
     name: Documentation
+    needs: [cheatsheet]
     runs-on: public-ubuntu-latest-16-cores
     timeout-minutes: 30
     container:
@@ -38,27 +64,22 @@ jobs:
         with:
           python-version: ${{ vars.MAIN_PYTHON_VERSION }}
           install-extras: "doc"
-          extra-apt-packages: "make poppler-utils zip pandoc libgl1-mesa-glx mesa-utils npm texlive-latex-extra libjbig-dev texlive-xetex texlive-fonts-extra texlive-fonts-recommended texlive-luatex texlive-science latexmk fonts-lmodern"
+          extra-apt-packages: "make zip pandoc libgl1-mesa-glx mesa-utils libjbig-dev"
 
-      - name: Install gh cli
+      # The theme writes the cheat sheet to _static/ in the HTML output. Only those
+      # two files are reused; conf.py skips Quarto when it finds them.
+      - name: Download cheat sheet docs build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cheatsheet-docs-html
+          path: cheatsheet-docs
+
+      - name: Copy cheat sheet into the docs source
         run: |
-          (type -p wget >/dev/null || (apt update && apt-get install wget -y)) \
-          && mkdir -p -m 755 /etc/apt/keyrings \
-          && wget -qO- https://cli.github.com/packages/githubcli-archive-keyring.gpg | tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null \
-          && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
-          && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null \
-          && apt update \
-          && apt install gh -y
-
-      - name: Install quarto to build cheatsheet
-        run: | # zizmor: ignore[template-injection]
-          echo "${{ secrets.GITHUB_TOKEN }}" | gh auth login --with-token
-          gh release download v1.11.9  --repo github.com/quarto-dev/quarto-cli --pattern *linux-amd64.deb
-          apt install ./quarto*linux-amd64.deb -y
-          quarto install tinytex --log-level warning
-
-      - name: Test quarto installation
-        run: quarto --version
+          mkdir -p doc/source/_static/cheatsheet
+          cp cheatsheet-docs/_static/cheat_sheet.pdf cheatsheet-docs/_static/cheat_sheet.png doc/source/_static/cheatsheet/
+          rm -rf cheatsheet-docs
+          ls -l doc/source/_static/cheatsheet
 
       - name: Build docs
         env:

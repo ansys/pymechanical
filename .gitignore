@@ -175,6 +175,10 @@ doc/source/examples/gallery_examples/**
 
 doc/source/sg_execution_times.rst
 
+# Cheat sheet prebuilt by CI (see .github/workflows/docs.yml)
+doc/source/_static/cheatsheet/
+
+
 # Ignore everything in the doc/source/api/ directory
 doc/source/api/*
 # This file is for the ansys-tools-path
