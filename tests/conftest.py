@@ -382,10 +382,15 @@ def embedded_app(pytestconfig, request):
 
 @pytest.fixture(autouse=True)
 def make_app_reset(request):
-    """Fixture that resets the embedded Mechanical application before each test."""
+    """Fixture that resets the embedded Mechanical application before each embedding test.
+
+    Only tests with the ``embedding`` marker use the embedded app. Other tests in
+    the same run (for example ``-m "embedding or cli"``) are left alone, so they
+    don't pay for ``app.new()`` or call Mechanical inside ``isolate_from_host``.
+    """
     global EMBEDDED_APP
-    if EMBEDDED_APP is None:
-        # embedded app was not started - no need to do anything
+    if EMBEDDED_APP is None or not request.node.get_closest_marker("embedding"):
+        # embedded app was not started, or this test doesn't use it
         return
     terminal_reporter = request.config.pluginmanager.getplugin("terminalreporter")
     if terminal_reporter is not None:
