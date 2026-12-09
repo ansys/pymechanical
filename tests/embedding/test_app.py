@@ -384,7 +384,9 @@ class _RecordingLauncher:
 class _FakeApp:
     """Stand-in for ``App`` with only what ``ui.py`` uses."""
 
-    version = 261
+    # Any version works: ``ui.py`` only forwards it as ``--revision``. Use the
+    # latest supported one so it tracks new releases automatically.
+    version = max(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS)
 
     def __init__(self, saved=True):
         self._saved = saved
@@ -498,7 +500,7 @@ def test_launch_gui_no_exe(monkeypatch, tmp_path):
         "temp.mechdb",
         "--graphical",
         "--revision",
-        "261",
+        str(_FakeApp.version),
         "--readonly",
     ]
 

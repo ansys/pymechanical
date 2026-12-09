@@ -169,7 +169,7 @@ To run the tests, navigate to the root directory of the repository and run this 
 
     pytest
 
-The ``pytest`` command, run without ``-m`` or ``-k``, runs only the tests that work
+The ``pytest`` command, without ``-m`` or ``-k``, runs only the tests that work
 without Mechanical. It skips tests with any of these markers: ``embedding``,
 ``embedding_scripts``, ``python_env``, ``remote_session_launch``, and
 ``remote_session_connect``. After ``pytest`` is done running, it shows the test
