@@ -29,12 +29,8 @@ from pathlib import Path
 # Subprocess is needed to start the backend. Excluding bandit check.
 import subprocess  # nosec: B404
 
-from ansys.mechanical.core import LOG, _installation
-from ansys.mechanical.core.misc import (
-    get_service_pack_message,
-    is_linux,
-    resolve_certs_dir,
-)
+from ansys.mechanical.core import LOG, _installation, _transport
+from ansys.mechanical.core.misc import is_linux
 
 
 class MechanicalLauncher:
@@ -48,7 +44,7 @@ class MechanicalLauncher:
         additional_args=None,
         additional_envs=None,
         verbose=False,
-        host="127.0.0.1",
+        host=None,
         transport_mode=None,
         certs_dir=None,
     ):
@@ -72,7 +68,8 @@ class MechanicalLauncher:
             default is ``False``. Only set this parameter to ``True`` if you are
             debugging the startup of Mechanical.
         host : str, optional
-            Default is ``127.0.0.1``.
+            Host the gRPC server binds to. The default is ``None``, in which case
+            ``localhost`` is used for ``mtls`` and ``127.0.0.1`` otherwise.
         transport_mode : str, optional
             Use the transport mode to connect. The default is ``wnua`` on Windows and
             ``mtls`` on Linux.
@@ -91,15 +88,10 @@ class MechanicalLauncher:
         self.additional_args = additional_args
         self.additional_envs = additional_envs
         self.verbose = verbose
-        self.host = host
-        if transport_mode is None:
-            if is_linux():
-                transport_mode = "mtls"
-            else:
-                transport_mode = "wnua"
-        self.transport_mode = transport_mode
-        # Resolve certs_dir using environment variable if needed for mTLS
-        self.certs_dir = resolve_certs_dir(transport_mode, certs_dir)
+        transport = _transport.resolve(transport_mode, certs_dir, host)
+        self.host = transport.host
+        self.transport_mode = transport.mode
+        self.certs_dir = transport.certs_dir
         self.__ui_arg_list = ["-DSApplet", "-nosplash", "-notabctrl"]
         self.__batch_arg_list = ["-DSApplet", "-b"]
 
@@ -201,19 +193,10 @@ class MechanicalLauncher:
         args_list.append("-grpc")
         args_list.append(str(self.port))
 
-        # Check if version supports advanced gRPC features (SP04+)
+        # Raises VersionError when a secure mode isn't supported by this installation.
         installation = _installation.from_path(exe_path) if exe_path else None
-        version = installation.version if installation else None
+        _transport.resolve(self.transport_mode, self.certs_dir, self.host, installation)
         supports_grpc = installation.secure_grpc if installation else True
-
-        # Validate transport mode requirements
-        if not supports_grpc and self.transport_mode.lower() != "insecure":
-            raise Exception(
-                f"Mechanical version {version} does not support secure transport modes. "
-                f"{get_service_pack_message(version)}"
-                f" Please refer to the documentation for more details."
-                f"https://mechanical.docs.pyansys.com/version/stable/user_guide/remote_session/grpc_security.html"
-            )
 
         # Only add new flags if version supports them
         if supports_grpc:
@@ -221,7 +204,7 @@ class MechanicalLauncher:
             args_list.append(str(self.host))
 
             args_list.append("--transport-mode")
-            args_list.append(self.transport_mode.lower())
+            args_list.append(self.transport_mode)
 
             args_list.append("--certs-dir")
             args_list.append(str(self.certs_dir))
