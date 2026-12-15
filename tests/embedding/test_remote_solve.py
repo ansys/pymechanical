@@ -20,13 +20,20 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-"""RSM test."""
+"""RSM test.
+
+The Mechanical standalone package no longer includes RSM after version 261, so the Docker
+image cannot test newer versions. This test runs only up to version 261.
+"""
 
 import pytest
+
+from ansys.mechanical.core.embedding.initializer import SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS
 
 
 @pytest.mark.embedding
 @pytest.mark.windows_only
+@pytest.mark.version_range(min(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS), 261)
 def test_remote_solve(printer, embedded_app, graphics_test_mechdb_file):
     """Test to check My Computer Background solve."""
     printer(embedded_app)

@@ -32,8 +32,6 @@ import pytest
 
 from ansys.mechanical.core.embedding.app import App
 
-pytestmark = pytest.mark.embedding
-
 
 def _make_project_dir(tmp_path, filename, with_lock=False):
     """Create a minimal project directory structure for testing.
@@ -63,7 +61,6 @@ def mock_app():
     return m
 
 
-@pytest.mark.embedding
 def test_save_as_remove_lock_unlinks_lock_file(mock_app, tmp_path):
     """When ``remove_lock=True`` and ``.mech_lock`` exists, it is removed before SaveAs."""
     project_file, lock_file = _make_project_dir(tmp_path, "project.mechdat", with_lock=True)
@@ -79,7 +76,6 @@ def test_save_as_remove_lock_unlinks_lock_file(mock_app, tmp_path):
     assert "Removing the lock file" in mock_app.log_warning.call_args[0][0]
 
 
-@pytest.mark.embedding
 def test_save_as_remove_lock_no_warning_when_lock_missing(mock_app, tmp_path):
     """``remove_lock=True`` does not log when there is no lock file."""
     project_file, _ = _make_project_dir(tmp_path, "project.mechdat")
@@ -90,7 +86,6 @@ def test_save_as_remove_lock_no_warning_when_lock_missing(mock_app, tmp_path):
     mock_app.log_warning.assert_not_called()
 
 
-@pytest.mark.embedding
 def test_save_as_without_remove_lock_preserves_lock_file(mock_app, tmp_path):
     """``remove_lock=False`` leaves an existing ``.mech_lock`` in place."""
     project_file, lock_file = _make_project_dir(tmp_path, "project.mechdat", with_lock=True)
@@ -102,7 +97,6 @@ def test_save_as_without_remove_lock_preserves_lock_file(mock_app, tmp_path):
     mock_app.log_warning.assert_not_called()
 
 
-@pytest.mark.embedding
 def test_open_remove_lock_unlinks_lock_file(mock_app, tmp_path):
     """When ``remove_lock=True`` and ``.mech_lock`` exists, it is removed before Open."""
     project_file, lock_file = _make_project_dir(tmp_path, "project.mechdb", with_lock=True)
@@ -115,7 +109,6 @@ def test_open_remove_lock_unlinks_lock_file(mock_app, tmp_path):
     assert "Removing the lock file" in mock_app.log_warning.call_args[0][0]
 
 
-@pytest.mark.embedding
 def test_open_remove_lock_no_warning_when_lock_missing(mock_app, tmp_path):
     """``remove_lock=True`` does not log when there is no lock file."""
     project_file, _ = _make_project_dir(tmp_path, "project.mechdb")
@@ -126,7 +119,6 @@ def test_open_remove_lock_no_warning_when_lock_missing(mock_app, tmp_path):
     mock_app.log_warning.assert_not_called()
 
 
-@pytest.mark.embedding
 def test_open_without_remove_lock_preserves_lock_file(mock_app, tmp_path):
     """``remove_lock=False`` leaves an existing ``.mech_lock`` in place."""
     project_file, lock_file = _make_project_dir(tmp_path, "project.mechdb", with_lock=True)

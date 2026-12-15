@@ -31,7 +31,6 @@ from ansys.mechanical.core._installation import Installation
 from ansys.mechanical.core.misc import get_service_pack_message
 
 
-@pytest.mark.embedding
 @pytest.mark.parametrize(
     "name, previous, first",
     [
@@ -52,7 +51,6 @@ def test_capability_starts_at_first_release(name, previous, first):
     assert getattr(Capabilities(first), name) is True
 
 
-@pytest.mark.embedding
 @pytest.mark.parametrize(
     "version, expected",
     [(241, None), (242, 5), (251, 4), (252, 3), (253, None), (261, 0), (271, 0)],
@@ -62,20 +60,17 @@ def test_grpc_service_pack_by_release(version, expected):
     assert Capabilities(version).grpc_service_pack == expected
 
 
-@pytest.mark.embedding
 @pytest.mark.parametrize("version, expected", [(251, False), (252, False), (261, True)])
 def test_clr_host_lite_default_from_2026_r1(version, expected):
     """Test that the lite CLR host is the default from 2026 R1."""
     assert Capabilities(version).clr_host_lite_default is expected
 
 
-@pytest.mark.embedding
 def test_installation_exposes_its_capabilities():
     """Test that an installation reports the capabilities of its version."""
     assert Installation(261, Path("/ansys_inc/v261")).capabilities == Capabilities(261)
 
 
-@pytest.mark.embedding
 def test_windows_store_dll_dirs_include_framework_and_tp_folders():
     """Test that the Windows Store DLL folders include Framework and the release's tp folders."""
     root = Path("/ansys_inc/v261")
@@ -86,13 +81,11 @@ def test_windows_store_dll_dirs_include_framework_and_tp_folders():
     assert root / "tp" / "qt" / "5.15.19" / "winx64" / "bin" in dirs
 
 
-@pytest.mark.embedding
 def test_windows_store_dll_dirs_unknown_for_unrecognized_release():
     """Test that an unrecognized release has no Windows Store DLL folders."""
     assert Installation(999, Path("/ansys_inc/v999")).windows_store_dll_dirs is None
 
 
-@pytest.mark.embedding
 @pytest.mark.parametrize(
     "version, expected",
     [

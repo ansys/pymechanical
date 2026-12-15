@@ -161,11 +161,16 @@ def test_logging_all_level(rootdir, run_subprocess, pytestconfig):
 @pytest.mark.embedding_logging
 def test_wbtracing_configuration(monkeypatch, pytestconfig):
     """Test WBTRACING environment variable configuration and post-init warning."""
-    from ansys.mechanical.core.embedding import initializer
+    from ansys.mechanical.core.embedding import initializer, logger
     from ansys.mechanical.core.embedding.logger import Configuration
 
     version = pytestconfig.getoption("ansys_version")
-    monkeypatch.delenv("WBTRACING", raising=False)
+    # Configuration writes WBTRACING and ANSYS_WORKBENCH_LOGGING* to os.environ and
+    # mutates the module-level LOGGING_SINKS. Give it private copies so nothing
+    # leaks into later tests or into the subprocesses they start.
+    monkeypatch.setattr(os, "environ", _get_env_without_logging_variables())
+    monkeypatch.setattr(logger, "LOGGING_SINKS", set())
+    monkeypatch.setattr(initializer, "INITIALIZED_VERSION", None)
 
     # set_wbtracing directly
     Configuration.set_wbtracing(True)

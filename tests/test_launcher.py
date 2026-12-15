@@ -28,7 +28,6 @@ import ansys.mechanical.core.launcher as launcher
 from ansys.mechanical.core.misc import is_windows
 
 
-@pytest.mark.remote_session_launch
 def test_verify_path_exists():
     """Test for verifying that the path exists."""
     if is_windows():
@@ -43,7 +42,6 @@ def test_verify_path_exists():
             launcher.MechanicalLauncher.verify_path_exists(linux_path)
 
 
-@pytest.mark.remote_session_launch
 def test_verify_mode_exists():
     """Test for verifying that the mode exists."""
     additional_args = None

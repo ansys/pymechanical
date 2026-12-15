@@ -47,18 +47,19 @@ def func(mechanical, script, name):
     return name, result
 
 
-@pytest.mark.remote_session_launch
 def test_available_ports():
     """Test for available ports."""
     with pytest.raises(RuntimeError):
         ansys.mechanical.core.pool.available_ports(2, starting_port=65536)
 
 
-@pytest.mark.remote_session_launch
 def test_minimum_instances():
     """Test for minimum instances error."""
-    with pytest.raises(ValueError):
-        ansys.mechanical.core.pool.LocalMechanicalPool(1)
+    # Pass exec_file so the pool doesn't look for (or prompt for) an installation.
+    with pytest.raises(ValueError, match="at least two instances"):
+        ansys.mechanical.core.pool.LocalMechanicalPool(
+            1, exec_file="/ansys_inc/v261/aisol/.workbench"
+        )
 
 
 @pytest.mark.remote_session_launch
@@ -144,8 +145,9 @@ def test_run_batch_no_job(mechanical_pool, tmp_path: pathlib.Path):
         assert results[1] == "5"
 
 
-@pytest.mark.remote_session_launch
 def test_version_error():
-    """Test for version error."""
-    with pytest.raises(VersionError):
-        raise VersionError("Requires Mechanical 2023 R2 or later.")
+    """Test that a pool rejects a Mechanical release older than 2023 R2."""
+    with pytest.raises(VersionError, match="2023 R2 or later"):
+        ansys.mechanical.core.pool.LocalMechanicalPool(
+            2, exec_file="/ansys_inc/v231/aisol/.workbench"
+        )
