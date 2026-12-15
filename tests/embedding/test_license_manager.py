@@ -22,9 +22,62 @@
 
 """License manager test."""
 
+from types import SimpleNamespace
+
 import pytest
 
+from ansys.mechanical.core.embedding.license_manager import LicenseManager
+from ansys.mechanical.core.errors import VersionError
+
 TEST_LICENSE = "Ansys Mechanical Premium"
+
+
+class _RecordingAdapter:
+    """Records the license operations it receives."""
+
+    def __init__(self):
+        self.calls = []
+
+    def set_license_status(self, license_name, enabled):
+        self.calls.append(("set_license_status", license_name, enabled))
+
+    def move_to_index(self, license_name, location):
+        self.calls.append(("move_to_index", license_name, location))
+
+    def activate(self, license):
+        self.calls.append(("activate", license))
+
+    def save(self):
+        self.calls.append(("save",))
+
+
+@pytest.mark.embedding
+def test_get_current_licenses_before_271_raises_version_error():
+    """Test that getting current licenses before 2027 R1 raises a version error."""
+    lm = LicenseManager(SimpleNamespace(version=261))
+    with pytest.raises(VersionError):
+        lm.get_current_licenses()
+
+
+@pytest.mark.embedding
+@pytest.mark.parametrize(
+    "operation, args",
+    [("set_license_status", (TEST_LICENSE, False)), ("move_to_index", (TEST_LICENSE, 0))],
+)
+def test_preference_change_is_saved(operation, args):
+    """Test that changing a license preference saves it afterwards."""
+    adapter = _RecordingAdapter()
+    getattr(LicenseManager(None, adapter=adapter), operation)(*args)
+    assert adapter.calls == [(operation, *args), ("save",)]
+
+
+@pytest.mark.embedding
+def test_enable_session_license_invalid_type_skips_adapter():
+    """Test that an invalid license type is rejected before reaching the adapter."""
+    adapter = _RecordingAdapter()
+    with pytest.raises(TypeError):
+        LicenseManager(None, adapter=adapter).enable_session_license(1)
+    assert adapter.calls == []
 
 
 @pytest.mark.embedding
