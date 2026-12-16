@@ -74,3 +74,28 @@ updates:
           - "patch"
     cooldown:
       default-days: 7
+
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+      exclude:
+        - "ansys/pre-commit-hooks/*"
+    ignore:
+      # crate-ci/typos also tags sub-crates (e.g. varcon-core-v5.0.7), which Dependabot
+      # misreads as typos releases. Real typos releases are still 1.x.
+      - dependency-name: "https://github.com/crate-ci/typos"
+        update-types: ["version-update:semver-major"]
+    labels:
+      - "maintenance"
+    commit-message:
+      prefix: "CHORE"
+    groups:
+      pre-commit-hooks:
+        patterns:
+          - "*"
+    assignees:
+      - "koubaa"
+      - "samigithub2022"

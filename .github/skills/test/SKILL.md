@@ -226,9 +226,7 @@ assert app_repr_lines[1].startswith("Product Version")
 ### Embedding — save and open
 
 ```python
-from tempfile import NamedTemporaryFile
-
-project_file = tmp_path / f"{NamedTemporaryFile().name}.mechdat"
+project_file = tmp_path / "project.mechdat"
 embedded_app.save_as(str(project_file))
 assert project_file.exists()
 ```

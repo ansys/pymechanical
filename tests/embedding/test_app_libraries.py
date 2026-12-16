@@ -22,13 +22,12 @@
 
 """Testing app libraries."""
 
-import os
-from pathlib import Path
 import sys
 
 from ansys.tools.common.path import get_mechanical_path
 import pytest
 
+from ansys.mechanical.core import _installation
 from ansys.mechanical.core.embedding import add_mechanical_python_libraries
 
 
@@ -38,11 +37,8 @@ def test_app_library(embedded_app):
     _version = embedded_app.version
 
     # Test with version as input
-    exe = get_mechanical_path(version=embedded_app.version)
-    exe_path = Path(exe)
-    while exe_path.name != f"v{_version}":
-        exe_path = exe_path.parent
-    location = str(exe_path / "Addins" / "ACT" / "libraries" / "Mechanical")
+    exe = get_mechanical_path(allow_input=False, version=_version)
+    location = str(_installation.from_path(exe).act_libraries_dir)
     add_mechanical_python_libraries(_version)
     assert location in sys.path
     sys.path.remove(location)
@@ -50,8 +46,7 @@ def test_app_library(embedded_app):
 
     # Test with app as input
     add_mechanical_python_libraries(embedded_app)
-    installdir = os.environ[f"AWP_ROOT{embedded_app.version}"]
-    location = Path(installdir) / "Addins" / "ACT" / "libraries" / "Mechanical"
+    location = _installation.for_version(_version).act_libraries_dir
     assert str(location) in sys.path
 
     # import mechanical library and test a method
@@ -64,6 +59,32 @@ def test_app_library(embedded_app):
     sys.path.remove(str(location))
     assert str(location) not in sys.path
 
-    # Test value error
-    with pytest.raises(ValueError):
-        add_mechanical_python_libraries(embedded_app.Model)
+
+@pytest.mark.parametrize("value", ["261", 261.0, None, object()])
+def test_app_library_rejects_invalid_input(value):
+    """Test that anything other than a version or an ``App`` is rejected."""
+    with pytest.raises(ValueError, match="expected an integer"):
+        add_mechanical_python_libraries(value)
+
+
+def test_app_library_from_version_adds_act_libraries_dir(monkeypatch, tmp_path):
+    """Test that a version is resolved to its installation's ACT libraries folder."""
+
+    class FakeInstallation:
+        act_libraries_dir = tmp_path / "Addins" / "ACT" / "libraries" / "Mechanical"
+
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setattr(_installation, "find", lambda version, prefer_locator: FakeInstallation)
+
+    with pytest.warns(DeprecationWarning, match="deprecated"):
+        add_mechanical_python_libraries(261)
+
+    assert sys.path[-1] == str(FakeInstallation.act_libraries_dir)
+
+
+def test_app_library_from_version_raises_when_not_installed(monkeypatch):
+    """Test that a version with no installation raises ``FileNotFoundError``."""
+    monkeypatch.setattr(_installation, "find", lambda version, prefer_locator: None)
+
+    with pytest.warns(DeprecationWarning), pytest.raises(FileNotFoundError, match="261"):
+        add_mechanical_python_libraries(261)
