@@ -65,6 +65,8 @@ Official version support
 
 Earlier Mechanical releases may still work, but the current development version
 of PyMechanical does not officially support them.
+See `Version support <https://mechanical.docs.pyansys.com/version/dev/getting_started/version-support.html>`_
+to find Python and PyMechanical versions for your Mechanical release.
 
 Installation
 ------------

@@ -19,14 +19,24 @@ With Python 3.12 to 3.14, you can use PyMechanical 0.13.5. In both cases,
 secure connections require Mechanical 2025 R1 SP04 or later.
 
 Your operating system and Mechanical service pack determine which modes you can use.
+WNUA is the default on Windows. mTLS is the default on Linux.
+
+.. |yes| replace:: :octicon:`check-circle-fill;1.2em;sd-text-success`
+.. |no| replace:: :octicon:`x-circle-fill;1.2em;sd-text-danger`
+
+|yes| Available. |no| Unavailable. Insecure mode works on both platforms.
 
 .. csv-table::
-    :header: "Ansys Mechanical", "Minimum SP for secure connections", "Windows", "Linux"
-    :widths: 20 20 30 30
+   :header: Ansys Mechanical, Service pack, Insecure, WNUA (Windows), mTLS (Windows), mTLS (Linux)
+   :stub-columns: 1
+   :class: sd-text-center
 
-    "2025 R1 (251)", "SP04", "insecure, **wnua**, mtls", "insecure, **mtls**"
-    "2025 R2 (252)", "SP03", "insecure, **wnua**, mtls", "insecure, **mtls**"
-    "2026 R1 (261) and later", "All SPs", "insecure, **wnua**, mtls", "insecure, **mtls**"
+   2027 R1 (271), All,             |yes|, |yes|, |yes|, |yes|
+   2026 R1 (261), All,             |yes|, |yes|, |yes|, |yes|
+   2025 R2 (252), SP03 or later,   |yes|, |yes|, |yes|, |yes|
+   2025 R2 (252), Before SP03,     |yes|, |no|,  |no|,  |no|
+   2025 R1 (251), SP04 or later,   |yes|, |yes|, |yes|, |yes|
+   2025 R1 (251), Before SP04,     |yes|, |no|,  |no|,  |no|
 
 .. note::
    - The development version of PyMechanical no longer officially supports Mechanical
