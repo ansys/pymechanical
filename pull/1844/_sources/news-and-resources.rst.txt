@@ -9,7 +9,7 @@ This is the place to find the latest news, updates, and resources related to PyM
 
 
 .. news-item::
-    :type: Release
+    :type: News
     :title: Ansys Mechanical 2027 R1 is now available
     :author: PyMechanical team
     :link: https://ansyshelp.ansys.com/public/Views/Secured/corp/v271/en/wb_sim_whatsnew/WhatsNew.html

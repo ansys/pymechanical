@@ -6,7 +6,7 @@
 
 Computation times
 =================
-**04:25.877** total execution time for 8 files **from examples/gallery_examples/01_basic**:
+**04:58.869** total execution time for 8 files **from examples/gallery_examples/01_basic**:
 
 .. container::
 
@@ -33,26 +33,26 @@ Computation times
      - Time
      - Mem (MB)
    * - :ref:`sphx_glr_examples_gallery_examples_01_basic_bolt_pretension.py` (``bolt_pretension.py``)
-     - 01:23.613
+     - 01:30.569
      - 0.0
    * - :ref:`sphx_glr_examples_gallery_examples_01_basic_topology_optimization_cantilever_beam.py` (``topology_optimization_cantilever_beam.py``)
-     - 00:35.684
+     - 00:40.999
      - 0.0
    * - :ref:`sphx_glr_examples_gallery_examples_01_basic_modal_acoustics_analysis.py` (``modal_acoustics_analysis.py``)
-     - 00:32.233
+     - 00:39.036
      - 0.0
    * - :ref:`sphx_glr_examples_gallery_examples_01_basic_fracture_analysis_contact_debonding.py` (``fracture_analysis_contact_debonding.py``)
-     - 00:31.216
+     - 00:36.595
      - 0.0
    * - :ref:`sphx_glr_examples_gallery_examples_01_basic_cooling_holes_thermal_analysis.py` (``cooling_holes_thermal_analysis.py``)
-     - 00:23.399
-     - 0.0
-   * - :ref:`sphx_glr_examples_gallery_examples_01_basic_harmonic_acoustics.py` (``harmonic_acoustics.py``)
-     - 00:20.312
+     - 00:25.278
      - 0.0
    * - :ref:`sphx_glr_examples_gallery_examples_01_basic_valve.py` (``valve.py``)
-     - 00:19.914
+     - 00:22.900
+     - 0.0
+   * - :ref:`sphx_glr_examples_gallery_examples_01_basic_harmonic_acoustics.py` (``harmonic_acoustics.py``)
+     - 00:22.746
      - 0.0
    * - :ref:`sphx_glr_examples_gallery_examples_01_basic_steady_state_thermal_analysis.py` (``steady_state_thermal_analysis.py``)
-     - 00:19.507
+     - 00:20.745
      - 0.0
