@@ -72,12 +72,12 @@ To install Ansys products in WSL, perform these steps:
    If you are  downloading the image on a Windows machine, you should later copy the image to
    WSL.
 
-2. Extract the compressed source code file (``tar.gz``) with this command:
+2. Extract the downloaded archive. Replace ``YYYYRn`` with the release identifier
+   in the archive's filename.
 
-   .. code:: bash
+   .. code-block:: console
 
-       tar xvzf STRUCTURES_2026R1_LINX64.tgz
-
+      tar xvzf STRUCTURES_YYYYRn_LINX64.tgz
 
 3. To install Mechanical, go into the folder where the files have been extracted
    and run this command:

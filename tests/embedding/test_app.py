@@ -31,9 +31,9 @@ import time
 
 import pytest
 
+from ansys.mechanical.core._version import SUPPORTED_MECHANICAL_VERSIONS
 from ansys.mechanical.core.embedding.app import _normalize_file_path, is_initialized
 from ansys.mechanical.core.embedding.cleanup_gui import cleanup_gui
-from ansys.mechanical.core.embedding.initializer import SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS
 from ansys.mechanical.core.embedding.ui import _launch_ui
 import ansys.mechanical.core.embedding.utils as utils
 
@@ -127,7 +127,7 @@ def test_app_version(embedded_app):
     """Test version of the Application class."""
     version = embedded_app.version
     assert type(version) is int
-    assert version >= min(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS)
+    assert version >= min(SUPPORTED_MECHANICAL_VERSIONS)
 
 
 @pytest.mark.embedding
@@ -386,7 +386,7 @@ class _FakeApp:
 
     # Any version works: ``ui.py`` only forwards it as ``--revision``. Use the
     # latest supported one so it tracks new releases automatically.
-    version = max(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS)
+    version = max(SUPPORTED_MECHANICAL_VERSIONS)
 
     def __init__(self, saved=True):
         self._saved = saved
