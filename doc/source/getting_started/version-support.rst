@@ -3,33 +3,36 @@
 Version support
 ===============
 
-The following table shows official Python support for Ansys Mechanical 2025 R2 and later.
+The following table shows official Python support for Ansys Mechanical 2025 R1 and later.
 
 Python compatibility
 --------------------
 
-Find your Ansys Mechanical release and read across the row to see which Python
-versions the listed PyMechanical package supports.
+Find your Mechanical release and Python version to see which PyMechanical
+versions you can use. Version ranges refer to ``ansys-mechanical-core`` releases
+on PyPI. **Dev only** means you need the 0.13.x development build.
 
 .. |yes| replace:: :octicon:`check-circle-fill;1.2em;sd-text-success`
 .. |no| replace:: :octicon:`x-circle-fill;1.2em;sd-text-danger`
 
 .. csv-table::
-   :header: Ansys Mechanical, Latest PyMechanical, 3.10, 3.11, 3.12, 3.13, 3.14
+   :header: Ansys Mechanical, Python 3.10 to 3.11, Python 3.12 to 3.13, Python 3.14, Development (0.13.x)
    :stub-columns: 1
    :class: sd-text-center
 
-   2027 R1 (271), 0.13.x (dev), |no|,  |no|,  |yes|, |yes|, |yes|
-   2026 R1 (261), 0.13.5,      |no|,  |no|,  |yes|, |yes|, |yes|
-   2025 R2 (252), 0.13.5,      |no|,  |no|,  |yes|, |yes|, |yes|
+   2027 R1 (271), |no|,               Dev only,          Dev only,         |yes|
+   2026 R1 (261), 0.12.4 to 0.12.12,  0.12.4 to 0.13.5,  0.12.8 to 0.13.5, |yes|
+   2025 R2 (252), 0.11.27 to 0.12.12, 0.11.27 to 0.13.5, 0.12.8 to 0.13.5, |yes|
+   2025 R1 (251), 0.11.12 to 0.12.12, 0.11.12 to 0.13.5, 0.12.8 to 0.13.5, |yes|
 
-|yes| Supported. |no| Not supported by the listed PyMechanical version.
+|no| Neither a released version nor the development build supports this combination.
+
+|yes| The development build supports this Mechanical release with Python 3.12 through 3.14.
 
 .. note::
 
-   For Mechanical 2025 R1 and earlier or older Python versions, expand
-   **View historical version support** below. For example, you can use
-   PyMechanical 0.12.12 with Mechanical 2025 R1 and Python 3.10 or 3.11.
+   For Mechanical 2024 R2 and earlier or Python 3.9, expand
+   **View historical version support** below.
 
 For remote sessions, check the :ref:`gRPC transport requirements <grpc_security_version_requirements>`
 for your operating system and Mechanical service pack.
