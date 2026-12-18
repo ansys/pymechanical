@@ -66,6 +66,7 @@ It provides two modes for working with Mechanical:
    :maxdepth: 2
 
    installation
+   version-support
    choose_your_mode
    running_mechanical
    troubleshooting

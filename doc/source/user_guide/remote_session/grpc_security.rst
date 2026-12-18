@@ -3,43 +3,35 @@
 Secure gRPC connections
 =======================
 
-PyMechanical supports secure gRPC connections using mTLS, WNUA, or insecure modes.
-
-.. warning::
-   Secure connections (mTLS, WNUA) require specific service packs for each version.
-   Versions without the required service pack only support insecure mode.
+Use mTLS or WNUA to secure a remote session. Insecure mode does not encrypt the connection.
 
 .. _grpc_security_version_requirements:
 
 Version and service pack requirements
 -------------------------------------
 
-.. list-table::
-   :header-rows: 1
-   :widths: 20 20 30 30
+PyMechanical (``ansys-mechanical-core``) 0.12.0 introduced the ``transport_mode``
+parameter. See :ref:`ref_version_support` to find a package version that supports
+both your Python and Mechanical versions.
 
-   * - Version
-     - Required SP for Secure
-     - Windows (default: **wnua**)
-     - Linux (default: **mtls**)
-   * - 2025 R1 (251)
-     - **SP04+**
-     - insecure, **wnua**, mtls
-     - insecure, **mtls**
-   * - 2025 R2 (252)
-     - **SP03+**
-     - insecure, **wnua**, mtls
-     - insecure, **mtls**
-   * - 2026 R1+ (261+)
-     - All SPs
-     - insecure, **wnua**, mtls
-     - insecure, **mtls**
+For example, with Mechanical 2025 R1 and Python 3.11, use PyMechanical 0.12.12.
+With Python 3.12 to 3.14, you can use PyMechanical 0.13.5. In both cases,
+secure connections require Mechanical 2025 R1 SP04 or later.
+
+Your operating system and Mechanical service pack determine which modes you can use.
+
+.. csv-table::
+    :header: "Ansys Mechanical", "Minimum SP for secure connections", "Windows", "Linux"
+    :widths: 20 20 30 30
+
+    "2025 R1 (251)", "SP04", "insecure, **wnua**, mtls", "insecure, **mtls**"
+    "2025 R2 (252)", "SP03", "insecure, **wnua**, mtls", "insecure, **mtls**"
+    "2026 R1 (261) and later", "All SPs", "insecure, **wnua**, mtls", "insecure, **mtls**"
 
 .. note::
-   - Ansys 2024 R2 (242) and earlier versions are no longer supported. Ansys 2024 R1 (241)
-     and earlier versions **only support insecure mode**.
-   - If your installation does not have the required service pack listed preceding,
-     only insecure mode is available.
+   - The development version of PyMechanical no longer officially supports Mechanical
+     2024 R2 and earlier. Mechanical 2024 R1 and earlier support only insecure mode.
+   - If your installation lacks the required service pack, only insecure mode is available.
    - To check your service pack version, look at the ``builddate.txt`` file in your
      Ansys installation directory.
 
@@ -53,7 +45,8 @@ Version and service pack requirements
    - If you have an **older version of PyMechanical** with a **newer version of Mechanical**
      that requires secure connections by default, the connection fails.
 
-   **Solution**: Always explicitly specify ``transport_mode`` to avoid compatibility issues:
+   With PyMechanical 0.12.0 or later, set ``transport_mode`` to match the server.
+   Earlier clients do not accept this parameter.
 
    .. code-block:: python
 
@@ -68,6 +61,7 @@ Transport modes
 ---------------
 
 PyMechanical automatically selects the default transport mode based on your platform:
+
 - **Windows**: WNUA (Windows Named User Authentication) - default
 - **Linux**: mTLS (Mutual TLS) - default
 
