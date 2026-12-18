@@ -22,10 +22,6 @@ Version and service pack requirements
      - Required SP for Secure
      - Windows (default: **wnua**)
      - Linux (default: **mtls**)
-   * - 2024 R2 (242)
-     - **SP05+**
-     - insecure, **wnua**, mtls
-     - insecure, **mtls**
    * - 2025 R1 (251)
      - **SP04+**
      - insecure, **wnua**, mtls
@@ -40,7 +36,8 @@ Version and service pack requirements
      - insecure, **mtls**
 
 .. note::
-   - Ansys 2024 R1 (241) and earlier versions **only support insecure mode**.
+   - Ansys 2024 R2 (242) and earlier versions are no longer supported. Ansys 2024 R1 (241)
+     and earlier versions **only support insecure mode**.
    - If your installation does not have the required service pack listed preceding,
      only insecure mode is available.
    - To check your service pack version, look at the ``builddate.txt`` file in your

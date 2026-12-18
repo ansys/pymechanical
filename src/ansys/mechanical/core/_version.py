@@ -37,9 +37,9 @@ import importlib.metadata
 __version__ = importlib.metadata.version("ansys-mechanical-core")
 
 SUPPORTED_MECHANICAL_VERSIONS = {
+    271: "2027R1",
     261: "2026R1",
     252: "2025R2",
     251: "2025R1",
-    242: "2024R2",
 }
-"""Supported mechanical versions in descending order."""
+"""Supported Mechanical versions for embedding and remote sessions, in descending order."""

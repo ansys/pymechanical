@@ -12,9 +12,8 @@ on:
         - '261'
         - '252'
         - '251'
-        - '242'
         description: 'The Mechanical revision number to run tests on.'
-        default: '261' # Same as STABLE_REVN
+        default: '271' # Same as STABLE_REVN
   schedule:
     - cron: '00 22 * * *'  # UTC time, may start 5-15 mins later than scheduled time
   push:

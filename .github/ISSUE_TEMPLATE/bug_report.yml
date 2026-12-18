@@ -82,10 +82,10 @@ body:
       label: Which Ansys Mechanical version are you using?
       multiple: false
       options:
-       - '2024 R2 (242)'
        - '2025 R1 (251)'
        - '2025 R2 (252)'
        - '2026 R1 (261)'
+       - '2027 R1 (271)'
     validations:
       required: true
 

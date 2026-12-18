@@ -36,7 +36,7 @@ from ansys.mechanical.core import _installation
     "--version",
     default=None,
     type=int,
-    help='Ansys version number, such as "252" or "261".\
+    help='Ansys version number, such as "261" or "271".\
          If a version number is not specified, it uses the default from \
             ansys-tools-path.',
 )

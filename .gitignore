@@ -195,4 +195,5 @@ pymechanical_log.txt
 # copilot
 pr_summary.md
 .synopsys_*
+.superpowers/
 /*.html

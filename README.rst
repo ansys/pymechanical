@@ -46,7 +46,7 @@ Overview
 
 PyMechanical is a Python interface for `Ansys Mechanical <https://www.ansys.com/products/structures/ansys-mechanical>`_
 (FEA software for structural engineering), enabling automation and integration
-of simulation workflows from **2024 R2** and later.
+of simulation workflows from **2025 R1** and later.
 
 PyMechanical provides two distinct modes of interaction:
 
@@ -60,7 +60,7 @@ Compatibility
 ~~~~~~~~~~~~~
 
 * **Python**: 3.12 - 3.14
-* **Mechanical**: 2024 R2 (v242) and later
+* **Mechanical**: 2025 R1 (v251) and later
 * **Platforms**: Windows, Linux
 
 Installation
@@ -84,7 +84,7 @@ For AI assistant integration via the `Model Context Protocol (MCP) <https://mech
 
 **Requirements:**
 
-* Licensed copy of Ansys Mechanical (2024 R2 or later).
+* Licensed copy of Ansys Mechanical (2025 R1 or later).
 * For embedded mode: Local Mechanical installation required.
 * For remote session mode: Network access to a running Mechanical instance.
 

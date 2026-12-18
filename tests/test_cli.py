@@ -33,7 +33,7 @@ from click.testing import CliRunner
 import pytest
 
 from ansys.mechanical.core import _installation
-from ansys.mechanical.core.embedding.initializer import SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS
+from ansys.mechanical.core._version import SUPPORTED_MECHANICAL_VERSIONS
 from ansys.mechanical.core.ide_config import (
     cli as ideconfig_cli,
     get_stubs_location,
@@ -292,13 +292,11 @@ def test_cli_batch_required_args(disable_cli):
     """Test for CLI batch required arguments."""
     # ansys-mechanical -r <version> => exception
     with pytest.raises(Exception):
-        _cli_impl(exe="AnsysWBU.exe", version=max(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS))
+        _cli_impl(exe="AnsysWBU.exe", version=max(SUPPORTED_MECHANICAL_VERSIONS))
 
     # ansys-mechanical -r <version> -g => no exception
     try:
-        _cli_impl(
-            exe="AnsysWBU.exe", version=max(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS), graphical=True
-        )
+        _cli_impl(exe="AnsysWBU.exe", version=max(SUPPORTED_MECHANICAL_VERSIONS), graphical=True)
     except Exception as e:
         assert False, f"cli raised an exception: {e}"
 
@@ -306,7 +304,7 @@ def test_cli_batch_required_args(disable_cli):
     try:
         _cli_impl(
             exe="AnsysWBU.exe",
-            version=max(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS),
+            version=max(SUPPORTED_MECHANICAL_VERSIONS),
             input_script="input.py",
         )
     except Exception as e:
@@ -316,7 +314,7 @@ def test_cli_batch_required_args(disable_cli):
     try:
         _cli_impl(
             exe="AnsysWBU.exe",
-            version=max(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS),
+            version=max(SUPPORTED_MECHANICAL_VERSIONS),
             port=11,
             transport_mode="insecure",
         )
