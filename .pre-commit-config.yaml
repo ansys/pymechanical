@@ -3,7 +3,7 @@ exclude: '^tests/embedding/assets/.*$|^tests/parts/.*$'
 repos:
 
 - repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
+  rev: 38633d9dcfcefeec97cfd6ca7d3466f08dd696d4  # frozen: v0.17.7
   hooks:
     - id: ruff
     - id: ruff-format
@@ -73,7 +73,7 @@ repos:
         args: ['--py312-plus']
 
 - repo: https://github.com/crate-ci/typos
-  rev: 8b391c196c2711a727fc315f8746b2257df46920  # frozen: v1.53.0
+  rev: ac9205aa5fb2a3f132f5f4eeccb0085667fb9f61  # frozen: varcon-core-v5.0.8
   hooks:
     - id: typos
       args: ["--config", "doc/styles/typos.toml"]
