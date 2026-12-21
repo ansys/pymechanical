@@ -89,10 +89,10 @@ def test_windows_store_dll_dirs_unknown_for_unrecognized_release():
 @pytest.mark.parametrize(
     "version, expected",
     [
-        (241, "Update to Ansys 2024 R2 or later with required service pack"),
+        (241, "Update to Ansys 2025 R1 or later with required service pack"),
         (251, "Update to Service Pack SP04 or later"),
         (261, ""),
-        (232, "Update to Ansys 2024 R2 or later for secure gRPC support."),
+        (232, "Update to Ansys 2025 R1 or later for secure gRPC support."),
     ],
 )
 def test_get_service_pack_message_by_release(version, expected):

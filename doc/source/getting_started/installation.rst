@@ -5,9 +5,14 @@ Installation guide
 
 To use PyMechanical, a licensed copy of Ansys Mechanical must be installed locally.
 The installed version determines the available interface and features.
-PyMechanical is compatible with Mechanical **2024 R2** and later on Windows
-and Linux. If you face any issues while setting up or using PyMechanical,
+If you have trouble setting up or using PyMechanical,
 see :ref:`FAQs <faq>` and :ref:`Known issues and limitations <ref_known_issues_and_limitation>`.
+
+The current development version of PyMechanical officially supports Ansys Mechanical
+on Windows and Linux starting with **2025 R1**. Earlier Mechanical releases may still
+work, but they fall outside official support for this development version.
+See :ref:`ref_version_support` to choose Python and PyMechanical versions for your
+Mechanical release.
 
 Install Mechanical
 ------------------

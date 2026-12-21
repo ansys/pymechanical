@@ -461,7 +461,7 @@ License management features require Mechanical 2025 R2 or later:
 
     from ansys.mechanical.core import App
 
-    app = App(version=242)  # Older version
+    app = App(version=251)  # Older version
 
     try:
         license_mgr = app.license_manager

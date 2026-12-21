@@ -1,4 +1,4 @@
-ARG MECHANICAL_IMAGE=ghcr.io/ansys/mechanical:26.1.0
+ARG MECHANICAL_IMAGE=ghcr.io/ansys/mechanical:27.1.0
 FROM ${MECHANICAL_IMAGE}
 
 USER root

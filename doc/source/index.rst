@@ -14,7 +14,7 @@
    :align: center
 
 
-Python API to interact with `Ansys Mechanical`_ (FEA software for structural engineering) in **2024 R2 and later**.
+Python API to interact with `Ansys Mechanical`_ (FEA software for structural engineering) in **2025 R1 and later**.
 
 
 PyMechanical provides two distinct modes of interacting with Mechanical.
@@ -132,7 +132,7 @@ If you are not sure which mode to pick, see :doc:`getting_started/choose_your_mo
 
         See issues and limitations for both PyMechanical and Mechanical.
 
-        :bdg-secondary:`24R2` :bdg-secondary:`25R1` :bdg-secondary:`25R2` :bdg-secondary:`26R1`
+        :bdg-secondary:`25R1` :bdg-secondary:`25R2` :bdg-secondary:`26R1` :bdg-secondary:`27R1`
 
     .. grid-item-card:: Contribute :fa:`people-group`
         :padding: 2 2 2 2

@@ -317,7 +317,7 @@ Pass `--log-embedding=<level>` to enable the Mechanical embedding logger without
 any test code:
 
 ```bash
-pytest -m embedding -k test_set_license_status --ansys-version=261 --log-embedding=debug
+pytest -m embedding -k test_set_license_status --ansys-version=271 --log-embedding=debug
 ```
 
 Accepted levels: `debug`, `info`, `warning`, `error`. Omitting the flag leaves the embedding

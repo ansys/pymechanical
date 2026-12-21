@@ -31,6 +31,7 @@ import warnings
 from ansys.mechanical.core import _installation
 from ansys.mechanical.core._capabilities import Capabilities
 from ansys.mechanical.core._limitations import Limitations
+from ansys.mechanical.core._version import SUPPORTED_MECHANICAL_VERSIONS
 from ansys.mechanical.core.embedding.loader import load_clr
 from ansys.mechanical.core.embedding.resolver import resolve
 from ansys.mechanical.core.mechanical import LOG
@@ -38,13 +39,8 @@ from ansys.mechanical.core.mechanical import LOG
 INITIALIZED_VERSION = None
 """The currently initialized Mechanical version, or None."""
 
-SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS = {
-    261: "2026R1",
-    252: "2025R2",
-    251: "2025R1",
-    242: "2024R2",
-}
-"""Supported Mechanical embedding versions on Windows."""
+SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS = SUPPORTED_MECHANICAL_VERSIONS
+"""Backward-compatible alias for the supported Mechanical versions."""
 
 
 def __add_sys_path(version: int) -> None:
@@ -72,7 +68,7 @@ def __check_for_supported_version(version: int) -> int:
     allow_old_version = os.getenv("ANSYS_MECHANICAL_EMBEDDING_SUPPORT_OLD_VERSIONS") == "1"
 
     # Check if the version is supported
-    if not allow_old_version and version < min(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS):
+    if not allow_old_version and version < min(SUPPORTED_MECHANICAL_VERSIONS):
         raise ValueError(f"Mechanical version {version} is not supported.")
 
     return version

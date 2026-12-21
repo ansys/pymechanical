@@ -1,12 +1,12 @@
 {
-  "name": "PyMechanical — Mechanical 24.2 (2024 R2)",
+  "name": "PyMechanical — Mechanical 27.2 Candidate",
 
   // Shared Dockerfile; only the image tag differs across configs.
   "build": {
     "context": "..",
     "dockerfile": "../shared/Dockerfile",
     "args": {
-      "MECHANICAL_IMAGE": "ghcr.io/ansys/mechanical:24.2.0",
+      "MECHANICAL_IMAGE": "ghcr.io/ansys/mechanical:27.2_Candidate",
       "PYTHON_VERSION": "3.14"
     }
   },
