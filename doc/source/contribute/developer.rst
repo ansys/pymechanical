@@ -169,9 +169,12 @@ To run the tests, navigate to the root directory of the repository and run this 
 
     pytest
 
-The ``pytest`` command runs all of the tests in the ``tests`` folder. After ``pytest`` is
-done running, it shows the test coverage of each of the files in the repository. To run
-specific tests, run these commands::
+The ``pytest`` command, without ``-m`` or ``-k``, runs only the tests that work
+without Mechanical. It skips tests with any of these markers: ``embedding``,
+``embedding_scripts``, ``python_env``, ``remote_session_launch``, and
+``remote_session_connect``. After ``pytest`` is done running, it shows the test
+coverage of each of the files in the repository. To run the tests that need Mechanical,
+select them with a marker::
 
     # Run tests for embedded instances
     pytest -m embedding
@@ -186,6 +189,8 @@ specific tests, run these commands::
     pytest -m remote_session_connect
 
 See the ``pyproject.toml`` file for a full list of markers (-m) and their descriptions.
+Markers are checked strictly, so a misspelled or unregistered marker fails test collection.
+Add a new marker to ``pyproject.toml`` before using it.
 
 To run specific tests based on a keyword, use the ``-k`` argument::
 

@@ -30,7 +30,6 @@ from ansys.mechanical.core._installation import Installation
 from ansys.mechanical.core._limitations import Limitations
 
 
-@pytest.mark.embedding
 @pytest.mark.parametrize(
     "name, versions",
     [
@@ -47,7 +46,6 @@ def test_limitation_applies_to_affected_releases(name, versions):
     assert affected == list(versions)
 
 
-@pytest.mark.embedding
 def test_installation_exposes_its_limitations():
     """Test that an installation reports the limitations of its version."""
     assert Installation(241, Path("/ansys_inc/v241")).limitations == Limitations(241)

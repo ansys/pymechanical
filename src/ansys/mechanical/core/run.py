@@ -458,7 +458,7 @@ The ``exit`` command is only supported in version 2024 R1 or later.",
     "--revision",
     default=None,
     type=int,
-    help='Ansys Revision number, e.g. "252" or "261". If none is specified\
+    help='Ansys Revision number, e.g. "261" or "271". If none is specified\
 , uses the default from ansys-tools-path',
 )
 @click.option(

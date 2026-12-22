@@ -32,7 +32,8 @@ import ansys.tools.common.path as atp
 from click.testing import CliRunner
 import pytest
 
-from ansys.mechanical.core.embedding.initializer import SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS
+from ansys.mechanical.core import _installation
+from ansys.mechanical.core._version import SUPPORTED_MECHANICAL_VERSIONS
 from ansys.mechanical.core.ide_config import (
     cli as ideconfig_cli,
     get_stubs_location,
@@ -44,6 +45,18 @@ STUBS_LOC = get_stubs_location()
 STUBS_REVNS = get_stubs_versions(STUBS_LOC)
 MIN_STUBS_REVN = min(STUBS_REVNS)
 MAX_STUBS_REVN = max(STUBS_REVNS)
+
+
+def _fake_installation(monkeypatch, tmp_path, version):
+    """Make ``_installation.find`` return a Mechanical ``version`` under ``tmp_path``.
+
+    CLI entry points look up an installation before doing anything else. This
+    lets those tests run on machines (such as the unit-test CI runner) where
+    Mechanical is not installed.
+    """
+    installation = _installation.Installation(version, tmp_path / f"v{version}")
+    monkeypatch.setattr(_installation, "find", lambda *args, **kwargs: installation)
+    return installation
 
 
 @pytest.mark.cli
@@ -279,13 +292,11 @@ def test_cli_batch_required_args(disable_cli):
     """Test for CLI batch required arguments."""
     # ansys-mechanical -r <version> => exception
     with pytest.raises(Exception):
-        _cli_impl(exe="AnsysWBU.exe", version=max(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS))
+        _cli_impl(exe="AnsysWBU.exe", version=max(SUPPORTED_MECHANICAL_VERSIONS))
 
     # ansys-mechanical -r <version> -g => no exception
     try:
-        _cli_impl(
-            exe="AnsysWBU.exe", version=max(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS), graphical=True
-        )
+        _cli_impl(exe="AnsysWBU.exe", version=max(SUPPORTED_MECHANICAL_VERSIONS), graphical=True)
     except Exception as e:
         assert False, f"cli raised an exception: {e}"
 
@@ -293,7 +304,7 @@ def test_cli_batch_required_args(disable_cli):
     try:
         _cli_impl(
             exe="AnsysWBU.exe",
-            version=max(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS),
+            version=max(SUPPORTED_MECHANICAL_VERSIONS),
             input_script="input.py",
         )
     except Exception as e:
@@ -303,7 +314,7 @@ def test_cli_batch_required_args(disable_cli):
     try:
         _cli_impl(
             exe="AnsysWBU.exe",
-            version=max(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS),
+            version=max(SUPPORTED_MECHANICAL_VERSIONS),
             port=11,
             transport_mode="insecure",
         )
@@ -585,15 +596,22 @@ def test_ideconfig_cli_default(test_env, run_subprocess, rootdir, pytestconfig):
     assert venv_loc in stdout
 
 
+@pytest.fixture
+def user_settings_in_tmp(monkeypatch, tmp_path):
+    """Point the VS Code user settings at ``tmp_path`` instead of the real user profile."""
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    return get_settings_location()
+
+
 @pytest.mark.cli
-def test_ideconfig_revision_max_min(tmp_path, monkeypatch):
+def test_ideconfig_revision_max_min(user_settings_in_tmp):
     """Test the IDE configuration location when no arguments are supplied."""
     monkeypatch.setenv("APPDATA", str(tmp_path))
     monkeypatch.setenv("HOME", str(tmp_path))
     # Set the revision number to be greater than the maximum stubs revision number
     stubs_location = get_stubs_location()
-    # Get the path to the settings.json file based on operating system env vars
-    settings_json = get_settings_location()
+    settings_json = user_settings_in_tmp
 
     # Set the revision number to be greater than the maximum stubs revision number
     gt_max_revision = MAX_STUBS_REVN + 10
@@ -625,23 +643,30 @@ def test_ideconfig_revision_max_min(tmp_path, monkeypatch):
 
 
 @pytest.mark.cli
-def test_ideconfig_no_revision(tmp_path, monkeypatch):
-    """Test the IDE configuration when no revision is supplied."""
-    monkeypatch.setenv("APPDATA", str(tmp_path))
-    monkeypatch.setenv("HOME", str(tmp_path))
-    # Set the revision number to be greater than the maximum stubs revision number
+def test_ideconfig_no_revision(monkeypatch, tmp_path, user_settings_in_tmp):
+    """Test the IDE configuration uses the installed Mechanical version when none is given."""
     stubs_location = get_stubs_location()
-    # Get the path to the settings.json file based on operating system env vars
-    settings_json = get_settings_location()
+    settings_json = user_settings_in_tmp
+    _fake_installation(monkeypatch, tmp_path, MAX_STUBS_REVN)
 
-    # Set the runner for click
     runner = CliRunner()
     result = runner.invoke(ideconfig_cli, ["--ide", "vscode", "--target", "user"])
     stdout = result.output.replace("\\\\", "\\")
 
-    assert result.exit_code == 0
+    assert result.exit_code == 0, result.output
     assert f"Updated {settings_json} with the following information" in stdout
-    assert str(stubs_location) in stdout
+    assert str(stubs_location / f"v{MAX_STUBS_REVN}") in stdout
+
+
+@pytest.mark.cli
+def test_ideconfig_no_revision_without_installation(monkeypatch):
+    """Test the IDE configuration fails clearly when no revision is given and none is installed."""
+    monkeypatch.setattr(_installation, "find", lambda *args, **kwargs: None)
+
+    result = CliRunner().invoke(ideconfig_cli, ["--ide", "vscode", "--target", "user"])
+
+    assert result.exit_code != 0
+    assert "Mechanical installation not found" in result.output
 
 
 @pytest.mark.cli
@@ -687,16 +712,12 @@ def test_cli_engine_type_invalid_options(disable_cli, pytestconfig, options, exp
 
 
 @pytest.mark.cli
-@pytest.mark.embedding
-def test_cli_enginetype_unsupported_version(disable_cli, monkeypatch):
-    """Test CPython engine selection is rejected before version 261."""
-    version = max(version for version in SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS if version < 261)
-    monkeypatch.setattr(atp, "get_mechanical_path", lambda **kwargs: "AnsysWBU.exe")
-    monkeypatch.setattr(atp, "version_from_path", lambda product, path: version)
+def test_cli_enginetype_errors(disable_cli, monkeypatch, tmp_path):
+    """Test that the cpython engine type is rejected before 2026 R1."""
+    _fake_installation(monkeypatch, tmp_path, 252)
 
     result = CliRunner().invoke(
-        cli,
-        ["--revision", str(version), "--input-script", "foo.py", "--enginetype", "cpython"],
+        cli, ["--revision", "252", "--input-script", "foo.py", "--enginetype", "cpython"]
     )
 
     assert result.exit_code != 0
@@ -704,3 +725,14 @@ def test_cli_enginetype_unsupported_version(disable_cli, monkeypatch):
         "--enginetype option for cpython is only applicable for version 261 or later."
         in result.output
     )
+
+
+@pytest.mark.cli
+def test_cli_without_installation(disable_cli, monkeypatch):
+    """Test the CLI fails clearly when no Mechanical installation is found."""
+    monkeypatch.setattr(_installation, "find", lambda *args, **kwargs: None)
+
+    result = CliRunner().invoke(cli, ["--revision", "261"])
+
+    assert result.exit_code != 0
+    assert "Mechanical installation not found" in result.output

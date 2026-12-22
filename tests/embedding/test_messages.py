@@ -23,82 +23,133 @@
 """Message manager test."""
 
 import re
+from types import SimpleNamespace
 
 import pytest
+
+from ansys.mechanical.core.embedding.messages import MessageManager
+
+
+class _FakeMessages(list):
+    """Stand-in for Mechanical's message collection (``Count``/``Add``/``Remove``/``Clear``)."""
+
+    @property
+    def Count(self):  # noqa: N802
+        return len(self)
+
+    def Add(self, msg):  # noqa: N802
+        self.append(msg)
+
+    def Remove(self, msg):  # noqa: N802
+        self.remove(msg)
+
+    def Clear(self):  # noqa: N802
+        self.clear()
+
+
+@pytest.fixture
+def fake_messages():
+    """Return a ``MessageManager`` over an in-memory message collection.
+
+    ``MessageManager.__init__`` imports Mechanical's .NET types, so it is
+    bypassed here; only the formatting and bookkeeping logic is tested.
+    """
+    messages = _FakeMessages()
+    manager = MessageManager.__new__(MessageManager)
+    manager._messages = messages
+    manager._app = SimpleNamespace(
+        ExtAPI=SimpleNamespace(Application=SimpleNamespace(Messages=messages))
+    )
+    manager._message_severity = SimpleNamespace(Info="Info", Warning="Warning", Error="Error")
+    manager._message = lambda text, severity: SimpleNamespace(
+        Severity=severity, DisplayString=text, TimeStamp="2026-01-01"
+    )
+    return manager
+
+
+def test_message_manager_str(fake_messages):
+    """Test the string form with and without messages."""
+    assert str(fake_messages) == "No messages to display."
+
+    fake_messages.add("info", "Info message")
+    fake_messages.add("ERROR", "Error message")
+
+    assert str(fake_messages) == "[Info] : Info message\n[Error] : Error message"
+
+
+def test_message_manager_add_remove(fake_messages):
+    """Test adding, indexing, and removing messages."""
+    fake_messages.add("info", "Info message")
+    fake_messages.add("warning", "Warning message")
+
+    assert len(fake_messages) == 2
+    assert fake_messages[1].DisplayString == "Warning message"
+
+    fake_messages.remove(0)
+    assert [m.DisplayString for m in fake_messages._messages] == ["Warning message"]
+
+    with pytest.raises(IndexError):
+        fake_messages.remove(10)
+    with pytest.raises(IndexError):
+        fake_messages[-1]
+    with pytest.raises(ValueError, match="Invalid severity"):
+        fake_messages.add("trace", "Trace message")
+
+
+def test_message_manager_getitem_empty(fake_messages):
+    """Test indexing an empty collection."""
+    with pytest.raises(IndexError, match="No messages"):
+        fake_messages[0]
+
+
+def test_message_manager_show_string(fake_messages):
+    """Test the filtered, capped string used by ``show``."""
+    assert fake_messages._show_string() == "No messages to display."
+
+    fake_messages.add("info", "First message")
+    fake_messages.add("error", "Second message")
+
+    assert fake_messages._show_string() == (
+        "Severity: Info\nDisplayString: First message\n"
+        "Severity: Error\nDisplayString: Second message"
+    )
+    assert fake_messages._show_string(filter="TimeStamp", max_messages=1) == (
+        "TimeStamp: 2026-01-01"
+    )
+    assert fake_messages._show_string(filter="unknown", max_messages=1) == (
+        "unknown: Specified attribute not found."
+    )
 
 
 @pytest.mark.embedding
 def test_message_manager(embedded_app):
-    """Test message manager."""
+    """Test the message manager against Mechanical's real message collection.
+
+    Formatting and bookkeeping are covered by the ``fake_messages`` tests above;
+    this checks the .NET round trip and the order Mechanical stores messages in.
+    """
+    messages = embedded_app.messages
     # if license checkout takes time then there is a warning message
     # get added to app. So, clear the messages before starting the test
-    embedded_app.messages.clear()
-    assert len(embedded_app.messages) == 0
+    messages.clear()
+    assert len(messages) == 0
+    assert str(messages) == "No messages to display."
 
-    messages_str = str(embedded_app.messages)
-    assert "No messages to display." in messages_str
+    messages.add("info", "First message")
+    messages.add("warning", "Second message")
+    messages.add("error", "Third message")
+    assert len(messages) == 3
+    assert "First message" in str(messages)
 
-    embedded_app.messages.add("info", "Info message")
+    # Mechanical stores the newest message first, so max_messages=1 shows the last one added.
+    shown = messages._show_string(max_messages=1)
+    assert "Third message" in shown
+    assert "First message" not in shown
 
-    messages_str = str(embedded_app.messages)
-    assert "Info message" in messages_str
-
-
-@pytest.mark.embedding
-def test_message_add_and_clear(embedded_app):
-    """Test adding and clearing messages."""
-    embedded_app.messages.clear()
-    assert len(embedded_app.messages) == 0
-
-    embedded_app.messages.add("info", "Info message")
-    assert len(embedded_app.messages) == 1
-    embedded_app.messages.add("warning", "Warning message")
-    assert len(embedded_app.messages) == 2
-    embedded_app.messages.add("error", "Error message")
-    assert len(embedded_app.messages) == 3
-
-    embedded_app.messages.remove(0)
-    assert len(embedded_app.messages) == 2
-
-    with pytest.raises(IndexError):
-        embedded_app.messages.remove(10)
-
-    with pytest.raises(ValueError):
-        embedded_app.messages.add("trace", "Trace message")
-
-
-@pytest.mark.embedding
-def test_message_show(embedded_app):
-    """Test showing messages."""
-    embedded_app.messages.clear()
-    messages_str = str(embedded_app.messages._show_string())
-    assert "No messages to display." in messages_str
-
-    embedded_app.messages.add("info", "Info message")
-    messages_str = str(embedded_app.messages._show_string())
-    assert "Severity" in messages_str
-    assert "DisplayString" in messages_str
-    assert "Info message" in messages_str
-    messages_str = str(embedded_app.messages._show_string(filter="TimeStamp"))
-    assert "TimeStamp" in messages_str
-
-    messages_str = str(embedded_app.messages._show_string(filter="unknown"))
-    assert "Specified attribute not found" in messages_str
-
-
-@pytest.mark.embedding
-def test_message_show_max_messages(embedded_app):
-    """Test that max_messages limits the number of messages shown."""
-    embedded_app.messages.clear()
-    embedded_app.messages.add("info", "First message")
-    embedded_app.messages.add("warning", "Second message")
-    embedded_app.messages.add("error", "Third message")
-    assert len(embedded_app.messages) == 3
-
-    messages_str = str(embedded_app.messages._show_string(max_messages=1))
-    assert "Third message" in messages_str
-    assert "First message" not in messages_str
-    assert "Second message" not in messages_str
+    messages.remove(0)
+    assert len(messages) == 2
+    messages.clear()
+    assert len(messages) == 0
 
 
 @pytest.mark.embedding

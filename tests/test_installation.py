@@ -39,7 +39,6 @@ def _clear_awp_roots(monkeypatch):
         monkeypatch.delenv(key)
 
 
-@pytest.mark.embedding
 def test_find_prefers_requested_awp_root_without_version_folder():
     """Test that find uses AWP_ROOT<version> even when its folder isn't named vNNN."""
     environ = {"AWP_ROOT252": "/ansys_inc/v252", "AWP_ROOT261": "/opt/ansys/2026R1"}
@@ -47,7 +46,6 @@ def test_find_prefers_requested_awp_root_without_version_folder():
     assert _installation.find(261, environ).root == Path("/opt/ansys/2026R1")
 
 
-@pytest.mark.embedding
 def test_find_uses_aisol_parent_as_locator_root_without_version_folder():
     """Test that find takes the folder above aisol as the root of a located executable."""
 
@@ -59,7 +57,6 @@ def test_find_uses_aisol_parent_as_locator_root_without_version_folder():
     assert (found.version, found.root) == (261, Path("/custom/2026R1"))
 
 
-@pytest.mark.embedding
 @pytest.mark.windows_only
 def test_find_mechanical_cli_prints_executable_folder_for_located_install(monkeypatch):
     """Test that find-mechanical prints the executable folder when ansys-tools-path finds it."""
@@ -72,7 +69,6 @@ def test_find_mechanical_cli_prints_executable_folder_for_located_install(monkey
     assert result.stdout.strip() == r"261 C:\Program Files\ANSYS Inc\v261\aisol\bin\winx64"
 
 
-@pytest.mark.embedding
 def test_find_mechanical_cli_reports_awp_roots_without_version_folder(monkeypatch):
     """Test that find-mechanical doesn't claim AWP_ROOT variables are missing when they're set."""
     _clear_awp_roots(monkeypatch)
@@ -84,7 +80,6 @@ def test_find_mechanical_cli_reports_awp_roots_without_version_folder(monkeypatc
     assert "No AWP_ROOT### env. variables pointing to a v<version> folder found" in result.stderr
 
 
-@pytest.mark.embedding
 def test_find_mechanical_cli_prints_aisol_of_given_path(tmp_path):
     """Test that find-mechanical -p prints the version and aisol folder of the path."""
     root = tmp_path / "v252"
@@ -95,7 +90,6 @@ def test_find_mechanical_cli_prints_aisol_of_given_path(tmp_path):
     assert result.stdout.strip() == f"252 {root / 'aisol'}"
 
 
-@pytest.mark.embedding
 def test_find_mechanical_cli_rejects_path_of_other_version(tmp_path):
     """Test that find-mechanical fails when -r doesn't match the -p version."""
     root = tmp_path / "v252"
@@ -106,7 +100,6 @@ def test_find_mechanical_cli_rejects_path_of_other_version(tmp_path):
     assert "does not match the specified version 261" in result.output
 
 
-@pytest.mark.embedding
 def test_installed_ignores_roots_without_version_folder():
     """Test that installed skips AWP_ROOT values without a vNNN folder."""
     environ = {
@@ -119,7 +112,6 @@ def test_installed_ignores_roots_without_version_folder():
     assert sorted(_installation.installed(environ)) == [252, 261]
 
 
-@pytest.mark.embedding
 def test_find_prefers_requested_version_from_environment():
     """Test that find returns the requested version when its AWP_ROOT is set."""
     environ = {"AWP_ROOT252": "/ansys_inc/v252", "AWP_ROOT261": "/ansys_inc/v261"}
@@ -127,7 +119,6 @@ def test_find_prefers_requested_version_from_environment():
     assert _installation.find(252, environ).root == Path("/ansys_inc/v252")
 
 
-@pytest.mark.embedding
 def test_find_falls_back_to_latest_environment_version():
     """Test that find returns the latest AWP_ROOT version when the requested one is unset."""
     environ = {"AWP_ROOT252": "/ansys_inc/v252", "AWP_ROOT261": "/ansys_inc/v261"}
@@ -135,7 +126,6 @@ def test_find_falls_back_to_latest_environment_version():
     assert _installation.find(242, environ).version == 261
 
 
-@pytest.mark.embedding
 def test_find_uses_locator_root_without_environment():
     """Test that find derives the vNNN root from the locator's executable."""
 
@@ -147,13 +137,11 @@ def test_find_uses_locator_root_without_environment():
     assert (found.version, found.root) == (252, Path("/usr/ansys_inc/v252"))
 
 
-@pytest.mark.embedding
 def test_find_returns_none_when_nothing_found():
     """Test that find returns None without AWP_ROOT or a located executable."""
     assert _installation.find(None, {}, lambda allow_input, version: None) is None
 
 
-@pytest.mark.embedding
 def test_find_prefers_locator_over_environment_when_requested():
     """Test that find returns the located install before AWP_ROOT with prefer_locator."""
 
@@ -165,7 +153,6 @@ def test_find_prefers_locator_over_environment_when_requested():
     assert (found.version, found.root) == (252, Path("/saved/v252"))
 
 
-@pytest.mark.embedding
 def test_find_falls_back_to_environment_when_preferred_locator_finds_nothing():
     """Test that find reads AWP_ROOT when the preferred locator returns nothing."""
     found = _installation.find(
@@ -175,7 +162,6 @@ def test_find_falls_back_to_environment_when_preferred_locator_finds_nothing():
     assert found.root == Path("/ansys_inc/v261")
 
 
-@pytest.mark.embedding
 def test_find_calls_preferred_locator_once_when_nothing_found():
     """Test that find doesn't retry the locator after a preferred lookup fails."""
     calls = []
@@ -187,7 +173,6 @@ def test_find_calls_preferred_locator_once_when_nothing_found():
     assert len(calls) == 1
 
 
-@pytest.mark.embedding
 def test_get_mechanical_bin_uses_awp_root_as_install_root(monkeypatch, tmp_path):
     """Test that get_mechanical_bin doesn't append the version folder to AWP_ROOT."""
     root = tmp_path / "v261"
@@ -196,7 +181,6 @@ def test_get_mechanical_bin_uses_awp_root_as_install_root(monkeypatch, tmp_path)
     assert Path(get_mechanical_bin("261")).relative_to(root).parts[0] == "aisol"
 
 
-@pytest.mark.embedding
 def test_for_version_uses_root_discovered_under_other_variable_name():
     """Test that for_version finds a vNNN root declared under a non-versioned AWP_ROOT name."""
     environ = {"AWP_ROOTDV": "/ansys_inc/v271"}
@@ -204,14 +188,12 @@ def test_for_version_uses_root_discovered_under_other_variable_name():
     assert _installation.for_version(271, environ).root == Path("/ansys_inc/v271")
 
 
-@pytest.mark.embedding
 def test_for_version_raises_when_root_not_set():
     """Test that for_version names the missing AWP_ROOT variable."""
     with pytest.raises(RuntimeError, match="AWP_ROOT261"):
         _installation.for_version(261, {})
 
 
-@pytest.mark.embedding
 @pytest.mark.parametrize(
     "path",
     [
@@ -227,7 +209,6 @@ def test_from_path_uses_folder_above_aisol_as_root(path):
     assert (found.version, found.root) == (251, Path("C:/Program Files/ANSYS Inc/v251"))
 
 
-@pytest.mark.embedding
 def test_from_path_uses_installation_folder_as_root(tmp_path):
     """Test that from_path takes an existing folder outside aisol as the root."""
     root = tmp_path / "v252"
@@ -236,7 +217,6 @@ def test_from_path_uses_installation_folder_as_root(tmp_path):
     assert _installation.from_path(root) == _installation.Installation(252, root)
 
 
-@pytest.mark.embedding
 def test_from_path_reads_release_folder_version(tmp_path):
     """Test that from_path reads the version from a 2026R1-style folder."""
     root = tmp_path / "2026R1"
@@ -245,14 +225,12 @@ def test_from_path_reads_release_folder_version(tmp_path):
     assert _installation.from_path(root).version == 261
 
 
-@pytest.mark.embedding
 def test_from_path_raises_when_version_unknown():
     """Test that from_path lets the version parsing error through."""
     with pytest.raises(RuntimeError):
         _installation.from_path("/custom/mechanical.exe")
 
 
-@pytest.mark.embedding
 def test_has_grpc_service_pack_reads_given_installation(tmp_path):
     """Test that has_grpc_service_pack reads builddate.txt from the given installation."""
     root = tmp_path / "v252"
@@ -262,7 +240,6 @@ def test_has_grpc_service_pack_reads_given_installation(tmp_path):
     assert has_grpc_service_pack(_installation.Installation(252, root)) is True
 
 
-@pytest.mark.embedding
 def test_has_grpc_service_pack_rejects_given_installation_without_service_pack(tmp_path):
     """Test that has_grpc_service_pack is False when the given installation lacks the pack."""
     root = tmp_path / "v252"

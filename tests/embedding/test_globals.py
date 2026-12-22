@@ -22,8 +22,8 @@
 
 """Embedding tests for global variables associated with Mechanical."""
 
+import importlib
 from pathlib import Path
-import subprocess
 import sys
 
 import pytest
@@ -71,38 +71,24 @@ def test_global_variable_transaction(embedded_app):
     assert project_name == "New Project"
 
 
-@pytest.mark.embedding_scripts
-def test_global_importer_exception(rootdir):
-    """Test an exception is raised in global_importer when the embedded app is not initialized."""
-    # Path to global_importer.py
-    global_importer = (
-        rootdir / "src" / "ansys" / "mechanical" / "core" / "embedding" / "global_importer.py"
-    )
+@pytest.mark.parametrize(
+    "module, message",
+    [
+        ("global_importer", "Globals cannot be imported until the embedded app is initialized."),
+        ("enum_importer", "Enums cannot be imported until the embedded app is initialized."),
+    ],
+)
+def test_importer_raises_before_app_is_initialized(monkeypatch, module, message):
+    """Test that the importer modules refuse to load before the embedded app is initialized."""
+    from ansys.mechanical.core.embedding import app
 
-    # Run the global_importer.py script without the app being initialized
-    stdout, stderr = subprocess.Popen(
-        [sys.executable, global_importer], stdout=subprocess.PIPE, stderr=subprocess.PIPE
-    ).communicate()
+    module_name = f"ansys.mechanical.core.embedding.{module}"
+    monkeypatch.setattr(app, "_INITIALIZED", False)
+    # Import fresh, even if an earlier test in this process already imported it.
+    monkeypatch.delitem(sys.modules, module_name, raising=False)
 
-    # Assert the exception is raised
-    assert "Globals cannot be imported until the embedded app is initialized." in stderr.decode()
-
-
-@pytest.mark.embedding_scripts
-def test_enum_importer_exception(rootdir):
-    """Test an exception is raised in enum_importer when the embedded app is not initialized."""
-    # Path to enum_importer.py
-    enum_importer = (
-        rootdir / "src" / "ansys" / "mechanical" / "core" / "embedding" / "enum_importer.py"
-    )
-
-    # Run the enum_importer.py script without the app being initialized
-    stdout, stderr = subprocess.Popen(
-        [sys.executable, enum_importer], stdout=subprocess.PIPE, stderr=subprocess.PIPE
-    ).communicate()
-
-    # Assert the exception is raised
-    assert "Enums cannot be imported until the embedded app is initialized." in stderr.decode()
+    with pytest.raises(RuntimeError, match=message):
+        importlib.import_module(module_name)
 
 
 @pytest.mark.embedding_scripts

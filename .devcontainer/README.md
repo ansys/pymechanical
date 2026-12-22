@@ -35,16 +35,15 @@ consciously choose what you want:
 | Work on PyMechanical source, tests, or docs (no Mechanical) | Any standard GitHub Codespace without a dev container config |
 | Run embedding tests against a specific Mechanical version | Select the matching config below |
 
-Six Mechanical configurations are available:
+Five Mechanical configurations are available:
 
 | Config | Image |
 |--------|-------|
-| `242` | `ghcr.io/ansys/mechanical:24.2.0` |
 | `251` | `ghcr.io/ansys/mechanical:25.1.0` |
 | `252` | `ghcr.io/ansys/mechanical:25.2.0` |
 | `261` | `ghcr.io/ansys/mechanical:26.1.0` |
 | `271` | `ghcr.io/ansys/mechanical:27.1.0` |
-| `271-candidate` | `ghcr.io/ansys/mechanical:27.1_Candidate` |
+| `272-candidate` | `ghcr.io/ansys/mechanical:27.2_Candidate` |
 
 1. Go to the [pymechanical](https://github.com/ansys/pymechanical) repository
 2. Click **Code → Codespaces → New with options**

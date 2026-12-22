@@ -20,11 +20,17 @@ import requests
 from sphinx_gallery.sorting import FileNameSortKey
 
 import ansys.mechanical.core as pymechanical
-from ansys.mechanical.core.embedding.initializer import SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS
+from ansys.mechanical.core._version import SUPPORTED_MECHANICAL_VERSIONS
+
+# Whether or not to run the example gallery, which needs a Mechanical installation.
+# CI turns this off for the job that only renders the cheat sheet:
+#   set BUILD_EXAMPLES=false        (Windows)
+#   export BUILD_EXAMPLES=false     (Linux/macOS)
+BUILD_EXAMPLES = os.environ.get("BUILD_EXAMPLES", default="true") != "false"
 
 # Documentation gallery: enables Sphinx-Gallery and embedded ``App`` instance
 # reuse across gallery scripts. Per-constructor opt-out: ``App(..., reuse_instance=True)``.
-pymechanical.BUILDING_GALLERY = True
+pymechanical.BUILDING_GALLERY = BUILD_EXAMPLES
 
 # Ensure that offscreen rendering is used for docs generation
 pyvista.OFF_SCREEN = True
@@ -40,7 +46,7 @@ BUILD_CHEATSHEET = os.environ.get("BUILD_CHEATSHEET", default="true") != "false"
 # so you can disable it for faster local builds:
 #   set BUILD_API=false        (Windows)
 #   export BUILD_API=false     (Linux/macOS)
-BUILD_API = "true"  # os.environ.get("BUILD_API", default="true") != "false"
+BUILD_API = os.environ.get("BUILD_API", default="true") != "false"
 
 # suppress annoying matplotlib bug
 warnings.filterwarnings(
@@ -172,7 +178,7 @@ if not BUILD_API:
     exclude_patterns.append("api/**")
 
 # Get the current Mechanical version
-current_mechanical_version = next(iter(SUPPORTED_MECHANICAL_EMBEDDING_VERSIONS.keys()))
+current_mechanical_version = max(SUPPORTED_MECHANICAL_VERSIONS)
 
 # Create a link directive to the Ansys help documentation to be used in ``helper_scripts.rst``
 extlinks = {
@@ -243,6 +249,11 @@ html_theme_options = {
         "version_match": get_version_match(version),
     },
     "check_switcher": False,
+    "announcement": (
+        "PyMechanical now supports Ansys Mechanical 2027 R1. "
+        f'See <a href="https://{cname}/version/{switcher_version}/news-and-resources.html">'
+        "News and resources</a>."
+    ),
     "github_url": "https://github.com/ansys/pymechanical",
     "show_prev_next": False,
     "show_breadcrumbs": True,
@@ -327,10 +338,18 @@ if intersphinx_pymechanical(switcher_version):
 
 
 if BUILD_CHEATSHEET:
-    html_theme_options["cheatsheet"] = {
-        "file": "cheatsheet/cheat_sheet.qmd",
-        "title": "PyMechanical cheat sheet",
-    }
+    html_theme_options["cheatsheet"] = {"title": "PyMechanical cheat sheet"}
+    # CI renders the cheat sheet in a separate job and drops the PDF and PNG
+    # here, so the docs container doesn't need Quarto or TeX. Without them,
+    # the theme renders it with Quarto during the build.
+    _prebuilt_cheatsheet = Path(__file__).parent / "_static" / "cheatsheet"
+    if (_prebuilt_cheatsheet / "cheat_sheet.pdf").exists():
+        html_theme_options["cheatsheet"].update(
+            output_dir="_static/cheatsheet/cheat_sheet.pdf",
+            thumbnail="_static/cheatsheet/cheat_sheet.png",
+        )
+    else:
+        html_theme_options["cheatsheet"]["file"] = "cheatsheet/cheat_sheet.qmd"
 
 if BUILD_API:
     html_theme_options["ansys_sphinx_theme_autoapi"] = {"project": project}

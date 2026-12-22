@@ -75,7 +75,7 @@ app.new()     # resets to a new blank project
 app.print_tree()
 app.print_tree(max_lines=20)  # limit output
 ```
-## Visualize in 3D (24R2+)
+## Visualize in 3D
 ```{python}
 #| eval: false
 app.plot()           # plot geometry
@@ -215,7 +215,8 @@ ansys-mechanical --port 10000 -g
 #| eval: false
 from ansys.mechanical.core import find_mechanical
 
-wb_exe = find_mechanical(261)[0]
+revision = int(input("Mechanical revision (3 digits): "))
+wb_exe = find_mechanical(revision)[0]
 mechanical = launch_mechanical(
     exec_file=wb_exe,
     verbose_mechanical=True,

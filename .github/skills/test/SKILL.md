@@ -226,9 +226,7 @@ assert app_repr_lines[1].startswith("Product Version")
 ### Embedding — save and open
 
 ```python
-from tempfile import NamedTemporaryFile
-
-project_file = tmp_path / f"{NamedTemporaryFile().name}.mechdat"
+project_file = tmp_path / "project.mechdat"
 embedded_app.save_as(str(project_file))
 assert project_file.exists()
 ```
@@ -319,7 +317,7 @@ Pass `--log-embedding=<level>` to enable the Mechanical embedding logger without
 any test code:
 
 ```bash
-pytest -m embedding -k test_set_license_status --ansys-version=261 --log-embedding=debug
+pytest -m embedding -k test_set_license_status --ansys-version=271 --log-embedding=debug
 ```
 
 Accepted levels: `debug`, `info`, `warning`, `error`. Omitting the flag leaves the embedding

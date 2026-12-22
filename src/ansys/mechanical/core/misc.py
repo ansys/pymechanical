@@ -182,7 +182,6 @@ def has_grpc_service_pack(version):
     """Check if the Mechanical version supports advanced gRPC security options.
 
     Advanced gRPC options (transport modes and host binding) require specific service packs:
-    - 2024 R2 (242): requires SP05+
     - 2025 R1 (251): requires SP04+
     - 2025 R2 (252): requires SP03+
     - 2026 R1 (261)+: all versions supported
@@ -190,7 +189,7 @@ def has_grpc_service_pack(version):
     Parameters
     ----------
     version : int, str, or Installation
-        Mechanical version number (e.g., 242, 251, 252, 261), or the installation to
+        Mechanical version number (e.g., 251, 252, 261, 271), or the installation to
         check. An installation is checked directly; a version number checks the
         installation that :func:`ansys.mechanical.core._installation.find` returns.
 
@@ -257,7 +256,7 @@ def get_service_pack_message(version):
     Parameters
     ----------
     version : int
-        Mechanical version number (e.g., 241, 242, 251, 252).
+        Mechanical version number (e.g., 251, 252, 261, 271).
 
     Returns
     -------
@@ -267,14 +266,14 @@ def get_service_pack_message(version):
     if version == 241:
         # 2024 R1 does not support secure gRPC at all
         return (
-            "Update to Ansys 2024 R2 or later with required service pack for secure gRPC support."
+            "Update to Ansys 2025 R1 or later with required service pack for secure gRPC support."
         )
     required_sp = Capabilities(version).grpc_service_pack
     if required_sp:
         return f"Update to Service Pack SP{required_sp:02d} or later for secure gRPC support."
     if required_sp == 0:
         return ""  # Version 261+ has built-in support
-    return "Update to Ansys 2024 R2 or later for secure gRPC support."
+    return "Update to Ansys 2025 R1 or later for secure gRPC support."
 
 
 def is_linux() -> bool:

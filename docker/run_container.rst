@@ -36,11 +36,12 @@ Pull the docker image
 
     docker pull ghcr.io/ansys/mechanical:latest
 
-For particular version use version tag.
+To pull a specific version, replace ``<version-tag>`` with the image tag for
+the Mechanical release you want.
 
-.. code::
+.. code-block:: console
 
-    docker pull ghcr.io/ansys/mechanical:26.1.0
+    docker pull ghcr.io/ansys/mechanical:<version-tag>
 
 You can now launch Mechanical directly from Docker with a short script or directly from the command line.
 Refer to the `PyAnsys Mechanical Docker documentation

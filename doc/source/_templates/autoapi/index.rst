@@ -18,10 +18,10 @@ API reference
       :padding: 2 2 2 2
       :link: https://scripting.mechanical.docs.pyansys.com
 
-      Browse the full Mechanical 2026 R1 scripting API—objects,
-      methods, and properties exposed inside Mechanical.
+      Browse the objects, methods, and properties available in the latest
+      Mechanical scripting API.
 
-      :bdg-secondary:`Mechanical API` :bdg-secondary:`2026 R1`
+      :bdg-secondary:`Mechanical API` :bdg-secondary:`Latest release`
 
 .. toctree::
    :titlesonly:

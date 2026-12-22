@@ -280,7 +280,7 @@ def _cli_impl(
     "--revision",
     default=None,
     type=int,
-    help='The Mechanical revision number, e.g. "252" or "261". If unspecified,\
+    help='The Mechanical revision number, e.g. "261" or "271". If unspecified,\
 it finds and uses the default version from ansys-tools-path.',
 )
 def cli(ide: str, target: str, revision: int) -> None:
