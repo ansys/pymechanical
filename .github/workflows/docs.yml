@@ -38,7 +38,7 @@ jobs:
           # so don't fail on warnings. doc-build does the full, checked build.
           sphinxopts: "-j auto"
           check-links: false
-          build-pdf: false
+          build-pdf: ${{ github.ref_type == 'tag' }}
           uploaded-artifact-name-prefix: cheatsheet-docs
 
   doc-build:
