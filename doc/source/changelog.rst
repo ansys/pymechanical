@@ -9,6 +9,123 @@ This document contains the release notes for the project.
 
 .. towncrier release notes start
 
+`0.14.0 <https://github.com/ansys/pymechanical/releases/tag/v0.14.0>`_ - December 22, 2026
+==========================================================================================
+
+.. tab-set::
+
+
+  .. tab-item:: Added
+
+    .. list-table::
+        :header-rows: 0
+        :widths: auto
+
+        * - Add skip-test label for release changelog PRs
+          - `#1799 <https://github.com/ansys/pymechanical/pull/1799>`_
+
+
+  .. tab-item:: Fixed
+
+    .. list-table::
+        :header-rows: 0
+        :widths: auto
+
+        * - Bugs in tests
+          - `#1837 <https://github.com/ansys/pymechanical/pull/1837>`_
+
+
+  .. tab-item:: Documentation
+
+    .. list-table::
+        :header-rows: 0
+        :widths: auto
+
+        * - Fix Vale 3.25.1 errors
+          - `#1813 <https://github.com/ansys/pymechanical/pull/1813>`_
+
+
+  .. tab-item:: Maintenance
+
+    .. list-table::
+        :header-rows: 0
+        :widths: auto
+
+        * - Add dependabot pre-commit configuration
+          - `#1793 <https://github.com/ansys/pymechanical/pull/1793>`_
+
+        * - Update CHANGELOG for v0.13.5
+          - `#1798 <https://github.com/ansys/pymechanical/pull/1798>`_
+
+        * - Update sphinx requirement from <9,>=8.2.3 to >=8.2.3,<10
+          - `#1805 <https://github.com/ansys/pymechanical/pull/1805>`_
+
+        * - Bump the actions group with 7 updates
+          - `#1806 <https://github.com/ansys/pymechanical/pull/1806>`_
+
+        * - Bump the actions group with 16 updates
+          - `#1810 <https://github.com/ansys/pymechanical/pull/1810>`_
+
+        * - Update labeler configuration and sync logic
+          - `#1814 <https://github.com/ansys/pymechanical/pull/1814>`_
+
+        * - Bump the actions group with 20 updates
+          - `#1815 <https://github.com/ansys/pymechanical/pull/1815>`_
+
+        * - Bump the actions group with 17 updates
+          - `#1827 <https://github.com/ansys/pymechanical/pull/1827>`_, `#1834 <https://github.com/ansys/pymechanical/pull/1834>`_
+
+        * - Pre-commit autoupdate
+          - `#1829 <https://github.com/ansys/pymechanical/pull/1829>`_
+
+        * - Freeze hook versions in the \`\`.pre-commit-config.yaml\`\` file
+          - `#1830 <https://github.com/ansys/pymechanical/pull/1830>`_
+
+        * - Update Dependabot configuration
+          - `#1833 <https://github.com/ansys/pymechanical/pull/1833>`_
+
+        * - Update rsm test and limit version
+          - `#1836 <https://github.com/ansys/pymechanical/pull/1836>`_
+
+        * - Build cheat sheet on GitHub runner and slim docs container setup
+          - `#1840 <https://github.com/ansys/pymechanical/pull/1840>`_
+
+        * - Update Mechanical version support for 27.1 and drop 24.2
+          - `#1844 <https://github.com/ansys/pymechanical/pull/1844>`_
+
+        * - Bump the actions group across 1 directory with 17 updates
+          - `#1848 <https://github.com/ansys/pymechanical/pull/1848>`_
+
+
+  .. tab-item:: Miscellaneous
+
+    .. list-table::
+        :header-rows: 0
+        :widths: auto
+
+        * - Implement installation resolution and update embedding logic
+          - `#1819 <https://github.com/ansys/pymechanical/pull/1819>`_
+
+        * - Move remote and CLI callers to the installation module
+          - `#1820 <https://github.com/ansys/pymechanical/pull/1820>`_
+
+        * - Resolve installations from user-given paths through the installation module
+          - `#1822 <https://github.com/ansys/pymechanical/pull/1822>`_
+
+        * - Replace scattered Mechanical version checks with named capabilities
+          - `#1823 <https://github.com/ansys/pymechanical/pull/1823>`_
+
+
+  .. tab-item:: Test
+
+    .. list-table::
+        :header-rows: 0
+        :widths: auto
+
+        * - Select tests by marker and run pure tests without Mechanical
+          - `#1839 <https://github.com/ansys/pymechanical/pull/1839>`_
+
+
 `0.13.5 <https://github.com/ansys/pymechanical/releases/tag/v0.13.5>`_ - October 26, 2026
 =========================================================================================
 
