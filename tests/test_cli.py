@@ -607,9 +607,7 @@ def user_settings_in_tmp(monkeypatch, tmp_path):
 @pytest.mark.cli
 def test_ideconfig_revision_max_min(user_settings_in_tmp):
     """Test the IDE configuration location when no arguments are supplied."""
-    monkeypatch.setenv("APPDATA", str(tmp_path))
-    monkeypatch.setenv("HOME", str(tmp_path))
-    # Set the revision number to be greater than the maximum stubs revision number
+    # Get the stubs location and set settings json to tmp settings
     stubs_location = get_stubs_location()
     settings_json = user_settings_in_tmp
 
