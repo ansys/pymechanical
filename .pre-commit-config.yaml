@@ -16,6 +16,11 @@ repos:
       args: [--ignore-missing-imports]
       exclude: ^(tests|examples|doc)/
 
+- repo: https://github.com/pre-commit-ci/pre-commit-ci-config
+  rev: 500543de231a91e6157db630075d70320709b834  # frozen: v1.6.1
+  hooks:
+  -   id: check-pre-commit-ci-config
+
 - repo: https://github.com/codespell-project/codespell
   rev: 57b21406f092110c18776e39b0bda50d37c945c8  # frozen: v2.4.3
   hooks:
