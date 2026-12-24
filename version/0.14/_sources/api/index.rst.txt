@@ -1,0 +1,31 @@
+API reference
+=============
+
+.. grid:: 1 1 2 2
+   :gutter: 3
+
+   .. grid-item-card:: PyMechanical API reference :fa:`book-bookmark`
+      :padding: 2 2 2 2
+      :link: ansys/mechanical/core/index
+      :link-type: doc
+
+      Understand ``ansys.mechanical.core`` endpoints, their capabilities, and how
+      to interact with them programmatically.
+
+      :bdg-secondary:`Classes` :bdg-secondary:`Methods` :bdg-secondary:`Error handling`
+
+   .. grid-item-card:: Mechanical scripting API :fa:`code`
+      :padding: 2 2 2 2
+      :link: https://scripting.mechanical.docs.pyansys.com
+
+      Browse the objects, methods, and properties available in the latest
+      Mechanical scripting API.
+
+      :bdg-secondary:`Mechanical API` :bdg-secondary:`Latest release`
+
+.. toctree::
+   :titlesonly:
+   :maxdepth: 3
+   :hidden:
+
+   <span class="nf nf-md-package"></span> ansys.mechanical.core</api/ansys/mechanical/core/index>
