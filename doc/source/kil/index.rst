@@ -46,4 +46,4 @@ For issues pertaining to :ref:`Mechanical Scripting <ref_scripting>`,
 make a post on the `Ansys Developer Forum for Mechanical <https://discuss.ansys.com/categories/structures>`_.
 
 If you have general questions about PyAnsys or are unsure which repository to place an issue in,
-email `pyansys.core@ansys.com <pyansys.core@ansys.com>`_.
+email `pyansys-core@synopsys.com <pyansys-core@synopsys.com>`_.

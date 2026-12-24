@@ -49,7 +49,7 @@ from ansys.mechanical.core._version import __version__
 
 # Package metadata
 __author__ = "ANSYS, Inc."
-__email__ = "pyansys.core@ansys.com"
+__email__ = "pyansys-core@synopsys.com"
 __license__ = "MIT"
 
 # import few classes / functions
