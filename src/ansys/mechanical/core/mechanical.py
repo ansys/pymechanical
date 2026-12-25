@@ -309,6 +309,11 @@ client_to_server_loglevel = {
 }
 
 
+def _server_path(path):
+    """Parse a path on the server, which may not use the client's path style."""
+    return pathlib.PureWindowsPath(path) if "\\" in path else pathlib.PurePosixPath(path)
+
+
 class Mechanical:
     """Connects to a gRPC Mechanical server and allows commands to be passed."""
 
@@ -1596,7 +1601,7 @@ for dirPath, _, fileNames in os.walk(rootDir):
 
         for each_file in list_files:
             try:
-                file_name = Path(each_file).name  # Getting only the name of the file.
+                file_name = _server_path(each_file).name  # Getting only the name of the file.
                 #  We try to avoid that when the full path is supplied. It crashes when trying
                 # to do `os.path.join(target_dir"os.getcwd()", file_name "full filename path"`
                 # This produces the file structure to flat out, but it is fine,
@@ -1775,7 +1780,7 @@ for dirPath, _, fileNames in os.walk(rootDir):
         project_directory = project_directory.rstrip("\\/")
 
         # this is where .mechddb resides
-        parent_directory = str(Path(project_directory).parent)
+        parent_directory = str(_server_path(project_directory).parent)
 
         list_of_files = []
 
@@ -1786,9 +1791,9 @@ for dirPath, _, fileNames in os.walk(rootDir):
             for each_extension in extensions:
                 # mechdb resides one level above project directory
                 if "mechdb" == each_extension.lower():
-                    file_temp = str(Path(parent_directory) / f"*.{each_extension}")
+                    file_temp = str(_server_path(parent_directory) / f"*.{each_extension}")
                 else:
-                    file_temp = str(Path(project_directory) / "**" / f"*.{each_extension}")
+                    file_temp = str(_server_path(project_directory) / "**" / f"*.{each_extension}")
 
                 if self._local:
                     list_files_expanded = self._get_files(file_temp, recursive=True)
@@ -1811,8 +1816,8 @@ for dirPath, _, fileNames in os.walk(rootDir):
 
         for file in files:
             # create similar hierarchy locally
-            new_path = file.replace(parent_directory, destination_directory)
-            new_path_dir = str(Path(new_path).parent)
+            relative_path = _server_path(file).relative_to(_server_path(parent_directory))
+            new_path_dir = str(Path(destination_directory, relative_path).parent)
             temp_files = self.download(
                 files=file, target_dir=new_path_dir, progress_bar=progress_bar
             )
