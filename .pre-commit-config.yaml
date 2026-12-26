@@ -5,7 +5,7 @@ repos:
 - repo: https://github.com/astral-sh/ruff-pre-commit
   rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
   hooks:
-    - id: ruff
+    - id: ruff-check
     - id: ruff-format
 
 - repo: https://github.com/pre-commit/mirrors-mypy
